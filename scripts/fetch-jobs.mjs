@@ -50,6 +50,14 @@ function inferCategory(tags = [], title = "", types = [], desc = "") {
   if (/hotel|hospitality|reception|albergo|zimmer/.test(text)) return "Hotel";
   if (/costruzion|edilizia|cantiere|muratore|idraulico|elettricista|plumber|electrician|construction/.test(text)) return "Edilizia";
   if (/agricol|harvest|raccolt|farm|erntehelfer/.test(text)) return "Agricoltura";
+  if (/developer|engineer|software|frontend|backend|fullstack|devops|cloud|python|react|node|api\b|cyber|security|architect|\bai\b|machine learning|data scien|data analyst|\bml\b|\bllm\b|qa\b|testing/.test(text)) return "IT";
+  if (/product manager|product owner|scrum|agile|project manager|program manager/.test(text)) return "Product";
+  if (/marketing|seo|social media|content|copywrit|brand|growth|ads\b|campaign/.test(text)) return "Marketing";
+  if (/sales|account executive|business dev|bdr|sdr|retail|commess|vendit|shop|store/.test(text)) return "Sales";
+  if (/financ|accountant|contab|payroll|audit|tax|bank|bookkeep/.test(text)) return "Finance";
+  if (/design|ui\/ux|ux\b|ui\b|graphic|figma|illustrator|video/.test(text)) return "Design";
+  if (/customer support|customer success|helpdesk|support specialist|technical support|call center/.test(text)) return "Support";
+  if (/teach|tutor|educat|instructor|school|trainer/.test(text)) return "Education";
   return "Altro";
 }
 

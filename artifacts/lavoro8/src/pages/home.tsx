@@ -215,11 +215,10 @@ export default function Home() {
                 <p className="text-sm font-medium text-muted-foreground mt-1">{tr("topCity")}</p>
               </div>
               <div className="flex flex-col items-center justify-center">
-                <p className="text-3xl font-bold font-display text-emerald-600 tabular-nums flex items-center justify-center gap-1.5">
-                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {onlineCount}
+                <p className="text-3xl font-bold font-display text-emerald-600 tabular-nums">
+                  23
                 </p>
-                <p className="text-sm font-medium text-muted-foreground mt-1"><AutoText>online ora</AutoText></p>
+                <p className="text-sm font-medium text-muted-foreground mt-1"><AutoText>Lingue supportate</AutoText></p>
               </div>
             </div>
           </div>
@@ -314,7 +313,7 @@ export default function Home() {
               <Button asChild size="lg">
                 <Link href="/jobs">{tr("viewAll")} <ArrowRight className="w-4 h-4 ml-2" /></Link>
               </Button>
-              <Button asChild size="lg" variant="outline">
+              <Button asChild size="lg" variant="outline" className="border-slate-300 hover:border-slate-400">
                 <Link href="/sign-up">{tr("startFree")}</Link>
               </Button>
             </div>
@@ -323,9 +322,9 @@ export default function Home() {
 
         {/* Categorie */}
         <section className="py-16 px-4 bg-muted/20">
-          <div className="container mx-auto max-w-4xl">
+          <div className="container mx-auto max-w-6xl">
             <h2 className="text-2xl font-bold font-display mb-8 text-center">{tr("browseByCategory")}</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {CATEGORIES.map(cat => (
                 <Link
                   key={cat.name}
