@@ -206,12 +206,21 @@ async function fetchAllSources() {
   }
 
   const seen = new Set();
+  const seenIds = new Set();
+  const maxAgeMs = 30 * 24 * 60 * 60 * 1000; // 30 days expiry
+  const cutoff = Date.now() - maxAgeMs;
   const deduped = [];
   for (const j of raw) {
     if (!j || !j.title || !j.company) continue;
+    const postedTs = new Date(j.postedAt).getTime();
+    if (!Number.isNaN(postedTs) && postedTs < cutoff) continue; // prune expired jobs (>30 days)
+    if (j.id && seenIds.has(j.id)) continue;
+    const urlKey = (j.url || j.source || "").toLowerCase().trim();
     const key = `${j.title.toLowerCase().trim()}_${j.company.toLowerCase().trim()}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key) || (urlKey && seen.has(urlKey))) continue;
     seen.add(key);
+    if (urlKey) seen.add(urlKey);
+    if (j.id) seenIds.add(j.id);
     deduped.push(j);
   }
 
