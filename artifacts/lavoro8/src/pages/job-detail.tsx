@@ -61,20 +61,12 @@ function isNew(dateStr: string | null | undefined) {
   return diff < 2 * 24 * 60 * 60 * 1000;
 }
 
-function relativeDate(dateStr: string | null | undefined, lang: string) {
+function relativeDate(dateStr: string | null | undefined, lang: string, tr?: (k: string) => string) {
   if (!dateStr) return "";
   const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));
-  const labels: Record<string, [string, string, string]> = {
-    it: ["Oggi", "Ieri", "giorni fa"],
-    en: ["Today", "Yesterday", "days ago"],
-    de: ["Heute", "Gestern", "Tagen"],
-    fr: ["Aujourd'hui", "Hier", "jours"],
-    es: ["Hoy", "Ayer", "días"],
-  };
-  const l = labels[lang] ?? labels["en"];
-  if (diff === 0) return l[0];
-  if (diff === 1) return l[1];
-  return `${diff} ${l[2]}`;
+  if (diff <= 0) return tr ? tr("timeToday") : "Today";
+  if (diff === 1) return tr ? tr("timeYesterday") : "Yesterday";
+  return tr ? `${diff} ${tr("timeDaysAgo")}` : `${diff} days ago`;
 }
 
 function ShareButton({ title, city }: { title: string; city: string }) {
@@ -401,7 +393,7 @@ export default function JobDetailPage() {
     ? allJobs.filter(j => j && j.id !== job.id && j.category === job.category).slice(0, 3)
     : [];
   const jobIsNew = isNew(job.createdAt);
-  const dateLabel = relativeDate(job.createdAt, lang);
+  const dateLabel = relativeDate(job.createdAt, lang, tr);
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-muted/10">

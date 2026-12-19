@@ -54,16 +54,16 @@ function CircleFlag({ country, size = 16 }: { country: string; size?: number }) 
   );
 }
 
-function relativeDate(dateStr: string, lang: string): string {
-  if (!dateStr) return lang === "it" ? "Oggi" : "Today";
+function relativeDate(dateStr: string, lang: string, tr?: (k: string) => string): string {
+  if (!dateStr) return tr ? tr("timeToday") : "Today";
   try {
     const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000);
-    if (days <= 0) return lang === "it" ? "Oggi" : lang === "de" ? "Heute" : lang === "fr" ? "Aujourd'hui" : lang === "es" ? "Hoy" : "Today";
-    if (days === 1) return lang === "it" ? "Ieri" : lang === "de" ? "Gestern" : lang === "fr" ? "Hier" : lang === "es" ? "Ayer" : "Yesterday";
-    if (days < 7) return lang === "it" ? `${days} giorni fa` : lang === "de" ? `vor ${days} Tagen` : lang === "fr" ? `il y a ${days} jours` : `${days} days ago`;
-    return new Date(dateStr).toLocaleDateString(lang || "it", { day: "numeric", month: "short" });
+    if (days <= 0) return tr ? tr("timeToday") : "Today";
+    if (days === 1) return tr ? tr("timeYesterday") : "Yesterday";
+    if (days < 7) return tr ? `${days} ${tr("timeDaysAgo")}` : `${days} days ago`;
+    return new Date(dateStr).toLocaleDateString(lang || "en", { day: "numeric", month: "short" });
   } catch {
-    return lang === "it" ? "Oggi" : "Today";
+    return tr ? tr("timeToday") : "Today";
   }
 }
 
@@ -181,7 +181,7 @@ export function ExternalJobCard({ job }: { job: ExternalJob }) {
       </CardContent>
 
       <CardFooter className="px-5 pb-4 pt-3 border-t border-border/40 bg-muted/20 flex justify-between items-center">
-        <span className="text-xs text-muted-foreground">{relativeDate(job.postedAt, lang)}</span>
+        <span className="text-xs text-muted-foreground">{relativeDate(job.postedAt, lang, tr)}</span>
         <button
           type="button"
           onClick={handleNavigate}

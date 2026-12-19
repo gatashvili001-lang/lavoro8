@@ -54,18 +54,18 @@ function CircleFlag({ country, size = 18 }: { country?: string | null; size?: nu
   );
 }
 
-function relativeDate(dateStr?: string | null, lang: string = "it"): string {
-  if (!dateStr) return lang === "it" ? "Oggi" : "Today";
+function relativeDate(dateStr?: string | null, lang: string = "it", tr?: (k: string) => string): string {
+  if (!dateStr) return tr ? tr("timeToday") : (lang === "it" ? "Oggi" : "Today");
   try {
     const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return lang === "it" ? "Oggi" : "Today";
+    if (isNaN(date.getTime())) return tr ? tr("timeToday") : (lang === "it" ? "Oggi" : "Today");
     const days = Math.floor((Date.now() - date.getTime()) / 86400000);
-    if (days <= 0) return lang === "it" ? "Oggi" : lang === "de" ? "Heute" : lang === "fr" ? "Aujourd'hui" : lang === "es" ? "Hoy" : "Today";
-    if (days === 1) return lang === "it" ? "Ieri" : lang === "de" ? "Gestern" : lang === "fr" ? "Hier" : lang === "es" ? "Ayer" : "Yesterday";
-    if (days < 7) return lang === "it" ? `${days} giorni fa` : lang === "de" ? `vor ${days} Tagen` : lang === "fr" ? `il y a ${days} jours` : `${days} days ago`;
-    return date.toLocaleDateString(lang || "it", { day: "numeric", month: "short" });
+    if (days <= 0) return tr ? tr("timeToday") : "Today";
+    if (days === 1) return tr ? tr("timeYesterday") : "Yesterday";
+    if (days < 7) return tr ? `${days} ${tr("timeDaysAgo")}` : `${days} days ago`;
+    return date.toLocaleDateString(lang || "en", { day: "numeric", month: "short" });
   } catch (_) {
-    return lang === "it" ? "Oggi" : "Today";
+    return tr ? tr("timeToday") : "Today";
   }
 }
 
@@ -183,7 +183,7 @@ export function JobCard({ job }: { job: Job }) {
       <CardFooter className="px-5 pb-4 pt-3 border-t border-border/40 bg-muted/20 flex justify-between items-center">
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="w-3.5 h-3.5" />
-          <span>{relativeDate(job.createdAt, lang)}</span>
+          <span>{relativeDate(job.createdAt, lang, tr)}</span>
         </div>
         <button
           type="button"
