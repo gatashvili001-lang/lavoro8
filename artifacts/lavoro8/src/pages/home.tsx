@@ -10,7 +10,7 @@ import { ClientOnly } from "@/components/client-only";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, MapPin, Briefcase, Star, CheckCircle, UserCheck, Building2, Zap, ArrowRight, Mail, ShieldCheck, Lock, Send, Euro } from "lucide-react";
+import { Search, MapPin, Briefcase, Star, CheckCircle, UserCheck, Building2, Zap, ArrowRight, Mail, ShieldCheck, Lock, Send, Euro, BookOpen } from "lucide-react";
 import { useState } from "react";
 import { useLocation, Link } from "wouter";
 import { JobAlertWidget } from "@/components/job-alert-widget";
@@ -445,9 +445,7 @@ export default function Home() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 mb-12 bg-muted/20 rounded-xl border border-dashed">
-                <p className="text-muted-foreground text-lg">{tr("beFirstReview")}</p>
-              </div>
+              <p className="text-center text-muted-foreground text-sm mb-6">{tr("beFirstReview")}</p>
             )}
 
             <div className="max-w-xl mx-auto bg-background border rounded-xl p-6 shadow-sm">
@@ -555,7 +553,9 @@ export default function Home() {
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl">{post.flag}</span>
+                    <span className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                      <BookOpen className="w-3.5 h-3.5" />
+                    </span>
                     <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                       <AutoText>{post.category}</AutoText>
                     </span>
@@ -575,7 +575,7 @@ export default function Home() {
           </div>
 
           <div className="text-center mt-8 flex flex-wrap justify-center gap-3">
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="border-slate-300 hover:border-slate-400">
               <Link href="/blog"><AutoText>Vedi tutte le guide</AutoText> <ArrowRight className="w-4 h-4 ml-1" /></Link>
             </Button>
             <Button asChild>
