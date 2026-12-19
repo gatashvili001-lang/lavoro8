@@ -1,7 +1,7 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, Globe2, Users, Briefcase, Shield, CheckCircle, Heart, Search } from "lucide-react";
-import { useGetJobStats } from "@workspace/api-client-react";
 import { useLang } from "@/lib/lang-context";
 import { useSeo } from "@/lib/use-seo";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
@@ -185,6 +185,7 @@ export default function AboutPage() {
 
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { useCreateJobAlert } from "@workspace/api-client-react";
 import { JobCard } from "@/components/job-card";
 import { ExternalJobCard, ExternalJob } from "@/components/external-job-card";
@@ -16,6 +17,7 @@ import { CITIES_BY_COUNTRY } from "@/lib/cities";
 import { useSeo } from "@/lib/use-seo";
 import { safeFilter } from "@/lib/initial-jobs";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
+import { AutoText } from "@/components/auto-text";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const FLAG_CDN = "https://hatscripts.github.io/circle-flags/flags";
@@ -97,8 +99,33 @@ function useExternalJobs(params: { search?: string; country?: string; category?:
     queryKey: ["external-jobs", params],
     queryFn: async () => {
       const res = await fetch(`${BASE_URL}/api/external-jobs?${qs.toString()}`);
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
+      const contentType = res.headers.get("content-type") ?? "";
+      if (res.ok && contentType.includes("application/json")) return res.json();
+
+      // Fallback to static 20-minute bot feed (/jobs-feed.json)
+      const feedRes = await fetch(`${BASE_URL}/jobs-feed.json`);
+      const feedCt = feedRes.headers.get("content-type") ?? "";
+      if (!feedRes.ok || !feedCt.includes("application/json")) return { data: [], total: 0 };
+      const feed = await feedRes.json();
+      let list: ExternalJob[] = Array.isArray(feed?.jobs) ? feed.jobs : [];
+      if (params.country && params.country !== "ALL") {
+        list = params.country === "IT"
+          ? list.filter(j => j.country === "IT" || j.country === "EU" || j.remote)
+          : list.filter(j => j.country === params.country);
+      }
+      if (params.category && params.category !== "Tutte") {
+        list = list.filter(j => j.category === params.category);
+      }
+      if (params.search) {
+        const q = params.search.toLowerCase();
+        list = list.filter(j =>
+          j.title.toLowerCase().includes(q) ||
+          j.company.toLowerCase().includes(q) ||
+          j.location.toLowerCase().includes(q) ||
+          (j.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+      return { data: list, total: list.length };
     },
     staleTime: 30 * 60 * 1000,
     retry: 1,
@@ -162,7 +189,7 @@ export default function JobsPage() {
     if (minSalary && minSalary !== "0") params.set("minSalary", minSalary);
     if (contractType && contractType !== "ALL") params.set("contractType", contractType);
     selfWrittenQs.current = params.toString();
-    window.history.replaceState(null, "", `/jobs${params.toString() ? `?${params.toString()}` : ""}`);
+    window.history.replaceState(null, "", `${BASE_URL}/jobs${params.toString() ? `?${params.toString()}` : ""}`);
   }, [search, city, category, country, minSalary, contractType]);
 
   const localJobsRaw = useLiveJobs();
@@ -184,7 +211,7 @@ export default function JobsPage() {
     if (contractType && contractType !== "ALL") {
       const ct = (j.contractType || "").toLowerCase();
       const targetCt = contractType.toLowerCase();
-      if (!ct.includes(targetCt) && !targetCt.includes(ct)) return false;
+      if (!ct || (!ct.includes(targetCt) && !targetCt.includes(ct))) return false;
     }
     return true;
   });
@@ -218,7 +245,7 @@ export default function JobsPage() {
     setSort("recent");
   }, []);
 
-  const hasActiveFilters = searchInput || cityInput || category !== "Tutte" || country !== "ALL";
+  const hasActiveFilters = searchInput || cityInput || category !== "Tutte" || country !== "ALL" || minSalary !== "0" || contractType !== "ALL";
   const sortLabelKey = SORT_OPTIONS.find(o => o.value === sort)?.labelKey ?? "";
 
   const FilterPanel = () => (
@@ -297,33 +324,33 @@ export default function JobsPage() {
 
         {/* Salary Filter */}
         <div className="space-y-2">
-          <label className="text-sm font-semibold text-foreground">Stipendio Minimo</label>
+          <label className="text-sm font-semibold text-foreground"><AutoText>Stipendio Minimo</AutoText></label>
           <select
             value={minSalary}
             onChange={(e) => setMinSalary(e.target.value)}
             className="w-full bg-background border rounded-lg px-3 py-2 text-xs font-semibold text-foreground cursor-pointer focus:ring-2 focus:ring-primary"
           >
-            <option value="0">Tutti gli stipendi</option>
-            <option value="1000">Da €1.000 / mese</option>
-            <option value="1500">Da €1.500 / mese</option>
-            <option value="2000">Da €2.000 / mese</option>
-            <option value="2500">Da €2.500 / mese</option>
+            <option value="0">{tr("all")}</option>
+            <option value="1000">€1.000+ / {tr("monthly").replace("/", "")}</option>
+            <option value="1500">€1.500+ / {tr("monthly").replace("/", "")}</option>
+            <option value="2000">€2.000+ / {tr("monthly").replace("/", "")}</option>
+            <option value="2500">€2.500+ / {tr("monthly").replace("/", "")}</option>
           </select>
         </div>
 
         {/* Contract Filter */}
         <div className="space-y-2">
-          <label className="text-sm font-semibold text-foreground">Tipologia Contratto</label>
+          <label className="text-sm font-semibold text-foreground"><AutoText>Tipologia Contratto</AutoText></label>
           <select
             value={contractType}
             onChange={(e) => setContractType(e.target.value)}
             className="w-full bg-background border rounded-lg px-3 py-2 text-xs font-semibold text-foreground cursor-pointer focus:ring-2 focus:ring-primary"
           >
-            <option value="ALL">Tutti i contratti</option>
-            <option value="Tempo indeterminato">Tempo Indeterminato</option>
-            <option value="Tempo determinato">Tempo Determinato</option>
+            <option value="ALL">{tr("all")}</option>
+            <option value="Tempo indeterminato">{tr("contractTempoIndeterminato")}</option>
+            <option value="Tempo determinato">{tr("contractTempoDeterminato")}</option>
             <option value="Full-time">Full-Time</option>
-            <option value="Part-time">Part-Time</option>
+            <option value="Part-time">{tr("contractPartTime")}</option>
             <option value="Remote">Remote</option>
           </select>
         </div>
@@ -612,6 +639,7 @@ export default function JobsPage() {
 
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

@@ -1,3 +1,26 @@
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function stripTagsAndDecode(raw: string): string {
+  return raw
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function getEnrichedDescription(
   title: string,
   company?: string | null,
@@ -10,29 +33,38 @@ export function getEnrichedDescription(
   lang: string = "it"
 ): string {
   let cleanRaw = (rawDesc || "").trim();
-  const companyName = company || "Azienda Leader nel Settore";
-  const jobCity = city || "Italia / Europa";
+  const safeCompany = escapeHtml(company || "Azienda Leader nel Settore");
+  const safeCity = escapeHtml(city || "Italia / Europa");
   const jobCat = category || "Logistica e Servizi";
-  const contract = contractType || "Tempo determinato / indeterminato";
-  const salaryText = salaryMin && salaryMax
-    ? `€${salaryMin} - €${salaryMax}`
-    : salaryMin
-    ? `da €${salaryMin}`
-    : "secondo CCNL";
+  const safeContract = escapeHtml(contractType || "Tempo determinato / indeterminato");
+  const safeSalaryText = escapeHtml(
+    salaryMin && salaryMax
+      ? `€${salaryMin} - €${salaryMax}`
+      : salaryMin
+      ? `da €${salaryMin}`
+      : "secondo CCNL"
+  );
 
   // If cleanRaw already contains pre-enriched HTML templates, extract original text or clean it up
   if (cleanRaw.includes("<h4") || cleanRaw.includes("Informazioni sull'Azienda")) {
-    const match = cleanRaw.match(/<p[^>]*>(.*?)<\/p>/i);
-    if (match && match[1]) {
-      cleanRaw = match[1].replace(/<[^>]+>/g, "").trim();
-    } else {
-      cleanRaw = "";
-    }
+    const match = cleanRaw.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    cleanRaw = match && match[1] ? stripTagsAndDecode(match[1]) : "";
+  } else {
+    cleanRaw = stripTagsAndDecode(cleanRaw);
   }
+  const safeCleanRaw = escapeHtml(cleanRaw);
 
   // Extract key technical terms for tailored requirements
-  const jobTitle = (title || "Offerta di Lavoro").trim();
-  const safeTitle = jobTitle.toLowerCase();
+  const rawTitle = (title || "Offerta di Lavoro").trim();
+  const safeTitle = rawTitle.toLowerCase();
+  const escapedTitle = escapeHtml(rawTitle);
+  const companyName = safeCompany;
+  const jobCity = safeCity;
+  const contract = safeContract;
+  const salaryText = safeSalaryText;
+  // Shadow title for template interpolation with escaped value
+  title = escapedTitle;
+  cleanRaw = safeCleanRaw;
   const isMagazzino = safeTitle.includes("magazzin") || jobCat === "Magazzino";
   const isDriver = safeTitle.includes("driver") || safeTitle.includes("autist") || safeTitle.includes("rider") || jobCat === "Logistica";
   const isRistorazione = jobCat === "Ristorante" || jobCat === "Hotel";

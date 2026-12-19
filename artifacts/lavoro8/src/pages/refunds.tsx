@@ -1,77 +1,66 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { Link } from "wouter";
+import { ArrowLeft } from "lucide-react";
 import { useSeo } from "@/lib/use-seo";
+import { AutoText } from "@/components/auto-text";
 
 export default function RefundsPage() {
   useSeo({
     title: "Refund Policy — lavoro8.com",
-    description: "Refund policy for lavoro8.com Premium subscriptions.",
+    description: "Refund and cancellation policy for lavoro8.com Premium subscriptions.",
     path: "/refunds",
   });
 
   return (
-    <div className="min-h-[100dvh] flex flex-col">
+    <div className="min-h-[100dvh] flex flex-col bg-muted/10">
       <NavBar />
-      <main className="flex-1 container mx-auto px-4 py-12 max-w-3xl prose prose-sm">
-        <h1>Refund Policy</h1>
-        <p><em>Last updated: July 2026</em></p>
+      <main className="flex-1 container mx-auto px-4 py-10 max-w-3xl">
+        <Link href="/" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-8 transition-colors">
+          <ArrowLeft className="w-4 h-4" /> <AutoText>Home</AutoText>
+        </Link>
+        <div className="bg-background border rounded-2xl shadow-sm p-8 md:p-10 prose prose-sm max-w-none">
+          <h1><AutoText>Refund Policy</AutoText></h1>
+          <p><em><AutoText>Last updated: December 2026</AutoText></em></p>
 
-        <h2>1. Subscription Plans</h2>
-        <p>
-          lavoro8.com offers monthly and annual subscription plans for employers ("Employer Premium")
-          and job seekers ("Job Seeker Alerts"), processed via Paddle.com as our Merchant of Record.
-        </p>
+          <h2><AutoText>1. Subscription Plans</AutoText></h2>
+          <p>
+            <AutoText>lavoro8.com offers optional monthly and annual Premium subscription plans for employers and job seekers. Job browsing and applying to job listings are always free for workers. Payments are processed securely through Stripe and/or Paddle as our payment partners.</AutoText>
+          </p>
 
-        <h2>2. Free Trial</h2>
-        <p>
-          Where a free trial is offered, you will not be charged during the trial period. You may
-          cancel at any time before the trial ends and you will not be billed.
-        </p>
+          <h2><AutoText>2. Cancellation</AutoText></h2>
+          <p>
+            <AutoText>You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period, and you retain access to Premium features until that date.</AutoText>
+          </p>
 
-        <h2>3. Cancellation</h2>
-        <p>
-          You may cancel your subscription at any time from your account dashboard. Cancellation
-          takes effect at the end of the current billing period. You will continue to have access
-          to Premium features until that date.
-        </p>
+          <h2><AutoText>3. 14-Day Refund Guarantee</AutoText></h2>
+          <p>
+            <AutoText>We offer a 14-day money-back guarantee on new subscriptions. If you are not satisfied within 14 days of your first payment, email us at</AutoText>{" "}
+            <a href="mailto:info@lavoro8.com">info@lavoro8.com</a>{" "}
+            <AutoText>and we will review and issue a full refund.</AutoText>
+          </p>
+          <p>
+            <AutoText>After 14 days, subscription fees are non-refundable except where required by applicable EU consumer law.</AutoText>
+          </p>
 
-        <h2>4. Refunds</h2>
-        <p>
-          We offer a <strong>14-day money-back guarantee</strong> on all new subscriptions. If you
-          are not satisfied within 14 days of your first payment, contact us at{" "}
-          <a href="mailto:support@lavoro8.com">support@lavoro8.com</a> and we will issue a full
-          refund — no questions asked.
-        </p>
-        <p>
-          After 14 days, subscription fees are non-refundable except where required by applicable law.
-          Partial refunds for unused periods are not provided.
-        </p>
+          <h2><AutoText>4. How to Request a Refund</AutoText></h2>
+          <p>
+            <AutoText>Email</AutoText> <a href="mailto:info@lavoro8.com">info@lavoro8.com</a> <AutoText>with:</AutoText>
+          </p>
+          <ul>
+            <li><AutoText>Your registered email address</AutoText></li>
+            <li><AutoText>The date of purchase</AutoText></li>
+            <li><AutoText>The reason for your refund request (optional)</AutoText></li>
+          </ul>
+          <p><AutoText>Approved refunds are processed within 5–10 business days to your original payment method.</AutoText></p>
 
-        <h2>5. How to Request a Refund</h2>
-        <p>
-          Email <a href="mailto:support@lavoro8.com">support@lavoro8.com</a> with:
-        </p>
-        <ul>
-          <li>Your registered email address</li>
-          <li>The date of purchase</li>
-          <li>The reason for your refund request (optional)</li>
-        </ul>
-        <p>Refunds are processed within 5–10 business days to your original payment method.</p>
-
-        <h2>6. Paddle as Merchant of Record</h2>
-        <p>
-          All payments are processed by Paddle.com, who acts as Merchant of Record and handles
-          billing, tax, and refund processing on our behalf. For billing enquiries, you may also
-          contact Paddle directly at{" "}
-          <a href="https://www.paddle.com/legal/contact" target="_blank" rel="noopener noreferrer">
-            paddle.com/legal/contact
-          </a>.
-        </p>
-
-        <h2>7. Contact</h2>
-        <p>
-          lavoro8.com — <a href="mailto:support@lavoro8.com">support@lavoro8.com</a>
-        </p>
+          <h2><AutoText>5. Contact</AutoText></h2>
+          <p>
+            lavoro8.com — <a href="mailto:info@lavoro8.com">info@lavoro8.com</a>
+          </p>
+        </div>
       </main>
+      <Footer />
     </div>
   );
 }

@@ -62,13 +62,42 @@ export function useLiveJobs(): Job[] {
               city: e.location || "Europa",
               country: e.country || "IT",
               category: e.category || "Logistica",
+              contractType: e.contractType || undefined,
               description: e.description || e.title,
               createdAt: e.postedAt || new Date().toISOString(),
+              translations: e.translations || undefined,
             }));
             allFetched.push(...mappedExt);
           }
         }
       } catch {}
+
+      // 1b. Static pre-translated 20-minute bot feed (/jobs-feed.json) — works on Vercel without backend!
+      if (allFetched.length === 0) {
+        try {
+          const feedRes = await fetch(`${BASE_URL}/jobs-feed.json`);
+          const feedCt = feedRes.headers.get("content-type") ?? "";
+          if (feedRes.ok && feedCt.includes("application/json")) {
+            const feed = await feedRes.json();
+            const feedList = feed?.jobs || [];
+            if (Array.isArray(feedList) && feedList.length > 0) {
+              const mappedFeed: Job[] = feedList.map((e: any, idx: number) => ({
+                id: 90000 + idx,
+                title: e.title,
+                company: e.company || e.sourceName || "Azienda Verificata",
+                city: e.location || "Europa",
+                country: e.country || "IT",
+                category: e.category || "Altro",
+                contractType: e.contractType || undefined,
+                description: e.description || e.title,
+                createdAt: e.postedAt || new Date().toISOString(),
+                translations: e.translations || undefined,
+              }));
+              allFetched.push(...mappedFeed);
+            }
+          }
+        } catch {}
+      }
 
       // 2. Client-side direct multi-source API fallback to ensure 316+ listings everywhere
       if (allFetched.length === 0) {
@@ -76,7 +105,7 @@ export function useLiveJobs(): Job[] {
           const [aRes, jRes, rRes] = await Promise.allSettled([
             fetch("https://www.arbeitnow.com/api/job-board-api").then(r => r.json()),
             fetch("https://jobicy.com/api/v2/remote-jobs?count=50").then(r => r.json()),
-            fetch("https://remoteok.com/api", { headers: { "User-Agent": "lavoro8" } }).then(r => r.json()),
+            fetch("https://remoteok.com/api").then(r => r.json()),
           ]);
 
           if (aRes.status === "fulfilled" && Array.isArray(aRes.value?.data)) {
@@ -142,7 +171,7 @@ export function useLiveJobs(): Job[] {
 
     window.addEventListener("lavoro8_jobs_updated", handleUpdate);
     window.addEventListener("storage", handleUpdate);
-    const interval = setInterval(syncLiveJobs, 30000);
+    const interval = setInterval(syncLiveJobs, 20 * 60 * 1000); // Sync every 20 minutes
 
     return () => {
       isMounted = false;

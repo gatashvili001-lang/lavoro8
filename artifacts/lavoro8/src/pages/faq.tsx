@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, HelpCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
@@ -25,8 +26,8 @@ const FAQ_ITEMS = [
         a: "Per i ruoli più richiesti (magazzino, logistica, assistenza, pulizie) di solito 1-4 settimane. Per posizioni qualificate può richiedere 1-3 mesi. Iscriverti a più agenzie interinali contemporaneamente accelera notevolmente la ricerca.",
       },
       {
-        q: "Le agenzie interinale sono gratuite?",
-        a: "Sì, per i lavoratori le agenzie interinale sono completamente gratuite. Non pagare mai un'agenzia per cercarti un lavoro — è illegale in Italia. Se un'agenzia chiede soldi, si tratta di una truffa.",
+        q: "Le agenzie interinali sono gratuite?",
+        a: "Sì, per i lavoratori le agenzie interinali sono completamente gratuite. Non pagare mai un'agenzia per cercarti un lavoro — è illegale in Italia. Se un'agenzia chiede soldi, si tratta di una truffa.",
       },
     ],
   },
@@ -51,7 +52,7 @@ const FAQ_ITEMS = [
       },
       {
         q: "Cos'è il TFR (Trattamento di Fine Rapporto)?",
-        a: "Il TFR è una somma che l'azienda accantonaer ogni anno che lavori — circa 1 mensilità all'anno. Ti viene pagata quando lasci il lavoro (licenziamento, dimissioni, fine contratto). Dopo 8 anni puoi richiedere un anticipo del 70% per acquistare casa o spese mediche.",
+        a: "Il TFR è una somma che l'azienda accantona per ogni anno che lavori — circa 1 mensilità all'anno. Ti viene pagata quando lasci il lavoro (licenziamento, dimissioni, fine contratto). Dopo 8 anni puoi richiedere un anticipo del 70% per acquistare casa o spese mediche.",
       },
     ],
   },
@@ -201,6 +202,7 @@ export default function FaqPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

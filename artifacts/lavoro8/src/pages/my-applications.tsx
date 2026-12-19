@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Briefcase, Clock, CheckCircle2, XCircle, MessageCircle, Eye, ChevronRight, MapPin, Building2, ShieldCheck } from "lucide-react";
 import { loadApplications, StoredApplication } from "@/lib/local-applications";
+import { JobImage } from "@/components/job-image";
 
 type AppStatus = "pending" | "viewed" | "reviewing" | "replied" | "accepted" | "rejected";
 
@@ -60,8 +61,8 @@ export default function MyApplicationsPage() {
 
         {applications.length === 0 ? (
           <Card className="p-12 text-center bg-background shadow-sm border">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-              💼
+            <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4">
+              <Briefcase className="w-8 h-8" />
             </div>
             <h3 className="text-lg font-bold text-foreground">Nessuna candidatura inviata</h3>
             <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
@@ -85,13 +86,11 @@ export default function MyApplicationsPage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 mb-4">
                     <div className="flex items-start gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0 text-xl font-bold">
-                        {app.jobCategory === "Magazzino" ? "📦" :
-                         app.jobCategory === "Logistica" ? "🚛" :
-                         app.jobCategory === "Rider" ? "🛵" :
-                         app.jobCategory === "Ristorante" ? "🍽️" :
-                         app.jobCategory === "Hotel" ? "🏨" : "💼"}
-                      </div>
+                      <JobImage
+                        category={app.jobCategory}
+                        title={app.jobTitle}
+                        className="w-12 h-12 rounded-xl border border-border"
+                      />
                       <div className="min-w-0">
                         <h3 className="font-display font-bold text-base text-foreground group-hover:text-primary transition-colors leading-snug">
                           {app.jobTitle || "Candidatura Lavoro"}

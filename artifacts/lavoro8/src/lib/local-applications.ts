@@ -27,7 +27,19 @@ export function loadApplications(): StoredApplication[] {
 }
 
 export function saveApplications(apps: StoredApplication[]) {
-  try { localStorage.setItem(APPS_KEY, JSON.stringify(apps)); } catch {}
+  try {
+    localStorage.setItem(APPS_KEY, JSON.stringify(apps));
+  } catch {
+    // Quota exceeded (e.g. large base64 CV): retry without embedded data URLs so applications aren't lost
+    try {
+      const slim = apps.map(a =>
+        a.cvUrl && a.cvUrl.startsWith("data:") && a.cvUrl.length > 50_000
+          ? { ...a, cvUrl: null }
+          : a
+      );
+      localStorage.setItem(APPS_KEY, JSON.stringify(slim));
+    } catch {}
+  }
 }
 
 export function addApplication(app: Omit<StoredApplication, "id" | "createdAt" | "status">): StoredApplication {

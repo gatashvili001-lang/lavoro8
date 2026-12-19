@@ -6,12 +6,26 @@ import { Badge } from "@/components/ui/badge";
 import { MapPin, Building2, Briefcase, ExternalLink, ArrowLeft, Clock, Globe, Tag } from "lucide-react";
 import { useSeo } from "@/lib/use-seo";
 import { useLang } from "@/lib/lang-context";
-import { getEnrichedDescription } from "@/lib/enrich-description";
+import { LocalizedJobDescription } from "@/components/localized-job-description";
+import { useAutoTranslate, useTranslatedCategory, useTranslatedContract } from "@/lib/auto-translate";
+import { Footer } from "@/components/layout/footer";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { JobAlertWidget } from "@/components/job-alert-widget";
+import { JobImage } from "@/components/job-image";
+import type { ExternalJob } from "@/components/external-job-card";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const SITE_URL = "https://lavoro8.com";
+
+function safeExternalUrl(raw?: string | null): string {
+  if (!raw) return "#";
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : "#";
+  } catch {
+    return "#";
+  }
+}
 
 const COUNTRY_FLAGS: Record<string, string> = {
   IT: "🇮🇹", DE: "🇩🇪", FR: "🇫🇷", ES: "🇪🇸", PT: "🇵🇹",
@@ -42,26 +56,55 @@ function htmlToText(html: string): string {
 export default function ExternalJobDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
-  const { tr } = useLang();
+  const { tr, lang } = useLang();
   const [job, setJob] = useState<ExternalJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
+    let cancelled = false;
     setLoading(true);
+    setError(null);
+    setJob(null);
     fetch(`${BASE_URL}/api/external-jobs/${encodeURIComponent(id)}`)
-      .then(r => {
-        if (!r.ok) throw new Error(tr("extJobNotFound"));
-        return r.json();
+      .then(async r => {
+        const ct = r.headers.get("content-type") ?? "";
+        if (r.ok && ct.includes("application/json")) {
+          return r.json();
+        }
+        // Fallback to static 20-minute bot feed (/jobs-feed.json)
+        const feedRes = await fetch(`${BASE_URL}/jobs-feed.json`);
+        const feedCt = feedRes.headers.get("content-type") ?? "";
+        if (feedRes.ok && feedCt.includes("application/json")) {
+          const feed = await feedRes.json();
+          const match = (feed?.jobs || []).find((j: ExternalJob) => String(j.id) === String(id));
+          if (match) return match;
+        }
+        throw new Error(tr("extJobNotFound"));
       })
-      .then(d => { setJob(d); setLoading(false); })
-      .catch(e => { setError(e.message); setLoading(false); });
-  }, [id]);
+      .then(d => {
+        if (!cancelled) {
+          setJob(d);
+          setLoading(false);
+        }
+      })
+      .catch(e => {
+        if (!cancelled) {
+          setError(e.message || tr("extJobNotFound"));
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [id, tr]);
 
   const flag = job?.country ? (COUNTRY_FLAGS[job.country] ?? "🌍") : "🌍";
   const daysAgo = job ? Math.floor((Date.now() - new Date(job.postedAt).getTime()) / 86400000) : 0;
   const descriptionText = job?.description ? htmlToText(job.description) : null;
+  const preTr = job?.translations?.[lang];
+  const displayTitle = useAutoTranslate(job?.title, preTr?.title);
+  const displayCategory = useTranslatedCategory(job?.category);
+  const displayContract = useTranslatedContract(preTr?.contractType ?? job?.contractType);
 
   useSeo({
     title: job ? `${job.title} a ${job.location} - Offerte di Lavoro | lavoro8.com` : tr("extJobAdNotFound"),
@@ -76,32 +119,34 @@ export default function ExternalJobDetailPage() {
   useEffect(() => {
     if (!job) return;
 
-    const schemaData = {
+    const schemaData: Record<string, unknown> = {
       "@context": "https://schema.org/",
       "@type": "JobPosting",
-      "title": job.title,
-      "description": job.description || job.title,
-      "identifier": {
+      title: job.title,
+      description: descriptionText || job.title,
+      identifier: {
         "@type": "PropertyValue",
-        "name": "lavoro8.com",
-        "value": String(job.id)
+        name: "lavoro8.com",
+        value: String(job.id),
       },
-      "datePosted": job.postedAt || new Date().toISOString(),
-      "validThrough": new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-      "employmentType": (job.contractType || "FULL_TIME").toUpperCase().replace("-", "_"),
-      "hiringOrganization": {
+      datePosted: job.postedAt || new Date().toISOString(),
+      validThrough: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+      employmentType: (job.contractType || "FULL_TIME").toUpperCase().replace(/\s+/g, "_").replace(/-/g, "_"),
+      hiringOrganization: {
         "@type": "Organization",
-        "name": job.company || "Azienda Verificata",
-        "sameAs": "https://lavoro8.com"
+        name: job.company || "Azienda Verificata",
+        sameAs: SITE_URL,
+        ...(job.logo ? { logo: job.logo } : {}),
       },
-      "jobLocation": {
+      jobLocation: {
         "@type": "Place",
-        "address": {
+        address: {
           "@type": "PostalAddress",
-          "addressLocality": job.location || "Italia",
-          "addressCountry": job.country || "IT"
-        }
-      }
+          addressLocality: job.location || "Italia",
+          addressCountry: job.country || "IT",
+        },
+      },
+      url: `${SITE_URL}/jobs/ext/${job.id}`,
     };
 
     const existing = document.getElementById("ext-jobposting-schema-jsonld");
@@ -116,45 +161,6 @@ export default function ExternalJobDetailPage() {
     return () => {
       const el = document.getElementById("ext-jobposting-schema-jsonld");
       if (el) el.remove();
-    };
-  }, [job]);
-
-  useEffect(() => {
-    if (!job) return;
-
-    const url = `${SITE_URL}/jobs/ext/${job.id}`;
-
-    const jsonLd: Record<string, unknown> = {
-      "@context": "https://schema.org",
-      "@type": "JobPosting",
-      title: job.title,
-      description: descriptionText || job.title,
-      datePosted: job.postedAt,
-      employmentType: job.contractType || undefined,
-      hiringOrganization: job.company ? {
-        "@type": "Organization",
-        name: job.company,
-        logo: job.logo || undefined,
-      } : undefined,
-      jobLocation: {
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: job.location,
-          addressCountry: job.country || undefined,
-        },
-      },
-      url,
-    };
-
-    const script = document.createElement("script");
-    script.type = "application/ld+json";
-    script.text = JSON.stringify(jsonLd);
-    script.dataset.jobSchema = "true";
-    document.head.appendChild(script);
-
-    return () => {
-      document.head.removeChild(script);
     };
   }, [job, descriptionText]);
 
@@ -191,7 +197,15 @@ export default function ExternalJobDetailPage() {
         {job && (
           <div className="space-y-6">
             {/* Header card */}
-            <div className="bg-background rounded-2xl border shadow-sm p-6 md:p-8">
+            <div className="bg-background rounded-2xl border shadow-sm overflow-hidden">
+              <JobImage
+                category={job.category}
+                title={job.title}
+                alt={displayTitle}
+                className="w-full h-44 sm:h-56"
+                overlay
+              />
+              <div className="p-6 md:p-8">
               <div className="flex items-start gap-5 mb-6">
                 {job.logo ? (
                   <img
@@ -211,7 +225,7 @@ export default function ExternalJobDetailPage() {
                       🌍 {job.sourceName}
                     </Badge>
                     <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">
-                      {job.category}
+                      {displayCategory}
                     </Badge>
                     {job.remote && (
                       <Badge className="bg-teal-100 text-teal-700 border border-teal-200 text-xs">
@@ -219,7 +233,7 @@ export default function ExternalJobDetailPage() {
                       </Badge>
                     )}
                   </div>
-                  <h1 className="text-2xl md:text-3xl font-bold font-display mb-1">{job.title}</h1>
+                  <h1 className="text-2xl md:text-3xl font-bold font-display mb-1">{displayTitle}</h1>
                   <div className="text-lg font-semibold text-muted-foreground">{job.company}</div>
                 </div>
               </div>
@@ -242,7 +256,7 @@ export default function ExternalJobDetailPage() {
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
                     <Briefcase className="w-3.5 h-3.5" /> {tr("contractLabel")}
                   </div>
-                  <div className="font-semibold text-sm">{job.contractType}</div>
+                  <div className="font-semibold text-sm">{displayContract}</div>
                 </div>
                 <div className="bg-muted/40 rounded-xl p-3">
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
@@ -268,7 +282,7 @@ export default function ExternalJobDetailPage() {
               {/* Apply CTA */}
               <div className="flex flex-col sm:flex-row gap-3">
                 <a
-                  href={job.source}
+                  href={safeExternalUrl(job.source)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1"
@@ -281,26 +295,20 @@ export default function ExternalJobDetailPage() {
                   {tr("applicationCompletedOn")} (<strong>{job.sourceName}</strong>)
                 </p>
               </div>
+              </div>
             </div>
 
             {/* Description synced with Global Header Language */}
             <div className="bg-background rounded-2xl border shadow-sm p-6 md:p-8">
               <h2 className="text-xl font-bold font-display mb-4">{tr("jobDescriptionLabel")}</h2>
-              <div
-                className="prose prose-sm max-w-none text-muted-foreground leading-relaxed text-[15px]"
-                dangerouslySetInnerHTML={{
-                  __html: getEnrichedDescription(
-                    job.title,
-                    job.company,
-                    job.location,
-                    job.category,
-                    job.description,
-                    undefined,
-                    undefined,
-                    job.contractType,
-                    lang
-                  )
-                }}
+              <LocalizedJobDescription
+                title={job.title}
+                company={job.company}
+                city={job.location}
+                category={job.category}
+                description={job.description}
+                contractType={job.contractType}
+                translations={job.translations}
               />
             </div>
 
@@ -311,7 +319,7 @@ export default function ExternalJobDetailPage() {
               <p className="text-blue-100 mb-4 text-sm">
                 {tr("applicationCompletedOnPortal")} {job.sourceName}. {tr("freeAndFast")}
               </p>
-              <a href={job.source} target="_blank" rel="noopener noreferrer">
+              <a href={safeExternalUrl(job.source)} target="_blank" rel="noopener noreferrer">
                 <Button variant="secondary" size="lg" className="gap-2 bg-white text-blue-700 hover:bg-blue-50">
                   {tr("goToApplication")} <ExternalLink className="w-4 h-4" />
                 </Button>
@@ -325,6 +333,7 @@ export default function ExternalJobDetailPage() {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

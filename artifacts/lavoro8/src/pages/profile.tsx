@@ -17,6 +17,7 @@ import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { CvUpload } from "@/components/cv-upload";
 import { useSeo } from "@/lib/use-seo";
 import { loadApplications } from "@/lib/local-applications";
+import { JobImage } from "@/components/job-image";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -86,14 +87,11 @@ function ApplicationCard({ app }: { app: MyApplication }) {
       onClick={() => navigate(`/my-applications/${app.id}`)}
     >
       <div className="flex items-start gap-4">
-        <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-xl">
-          {app.jobCategory === "Rider" ? "🛵" :
-           app.jobCategory === "Ristorante" ? "🍽️" :
-           app.jobCategory === "Hotel" ? "🏨" :
-           app.jobCategory === "Edilizia" ? "🏗️" :
-           app.jobCategory === "Magazzino" ? "📦" :
-           app.jobCategory === "Logistica" ? "🚛" : "💼"}
-        </div>
+        <JobImage
+          category={app.jobCategory}
+          title={app.jobTitle}
+          className="w-12 h-12 rounded-xl border border-border"
+        />
         <div className="flex-1 min-w-0">
           <p className="font-display font-bold text-base text-foreground truncate group-hover:text-primary transition-colors">
             {app.jobTitle ?? tr("listingRemoved")}
@@ -369,9 +367,17 @@ function SettingsPanel() {
               <CheckCircle className="w-5 h-5 text-green-600" />
               <span className="text-sm font-medium text-green-700">{tr("cvUploaded")}</span>
             </div>
-            <a href={`${basePath}/api/storage/objects/${cvPath.replace(/^\/objects\//, "")}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline flex items-center gap-1">
-              <ExternalLink className="w-3.5 h-3.5" /> {tr("openLabel")}
-            </a>
+            {cvPath.startsWith("data:") ? (
+              <a href={cvPath} download="cv" className="text-xs text-primary hover:underline flex items-center gap-1">
+                <ExternalLink className="w-3.5 h-3.5" /> {tr("openLabel")}
+              </a>
+            ) : cvPath.startsWith("file:") ? (
+              <span className="text-xs text-muted-foreground font-mono truncate max-w-[160px]">{cvPath.slice(5)}</span>
+            ) : (
+              <a href={`${basePath}/api/storage/objects/${cvPath.replace(/^\/objects\//, "")}`} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline flex items-center gap-1">
+                <ExternalLink className="w-3.5 h-3.5" /> {tr("openLabel")}
+              </a>
+            )}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground p-4 border border-dashed rounded-xl text-center">{tr("noCvUploaded")}</p>
@@ -584,8 +590,8 @@ function ProfileContent() {
             )}
             {!isLoading && applications?.length === 0 && (
               <div className="bg-background rounded-2xl border p-12 text-center">
-                <div className="w-16 h-16 bg-muted rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl">
-                  💼
+                <div className="w-16 h-16 bg-muted rounded-2xl flex items-center justify-center mx-auto mb-4 text-muted-foreground">
+                  <Briefcase className="w-8 h-8" />
                 </div>
                 <h3 className="text-lg font-semibold mb-2">{tr("noApplications")}</h3>
                 <p className="text-muted-foreground mb-6 text-sm">{tr("noApplicationsDesc")}</p>

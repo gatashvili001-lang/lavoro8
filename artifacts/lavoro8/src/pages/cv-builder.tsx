@@ -326,7 +326,12 @@ export default function CvBuilderPage() {
                 <Award className="w-5 h-5 text-primary" /> {tr("skillsSection")}
               </h2>
               <div className="flex gap-2">
-                <Input value={newSkill} onChange={e => setNewSkill(e.target.value)} placeholder="Aggiungi una competenza (es. HACCP, Muletto)..." />
+                <Input
+                  value={newSkill}
+                  onChange={e => setNewSkill(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addSkill(); } }}
+                  placeholder="Aggiungi una competenza (es. HACCP, Muletto)..."
+                />
                 <Button onClick={addSkill} size="sm" variant="secondary" className="shrink-0 font-semibold">
                   {tr("addSkill")}
                 </Button>

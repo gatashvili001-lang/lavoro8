@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import {
@@ -180,6 +181,7 @@ export default function ForCompaniesPage() {
           </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }

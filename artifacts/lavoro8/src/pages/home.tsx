@@ -1,8 +1,11 @@
 import { NavBar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { AutoText } from "@/components/auto-text";
+import { BLOG_POSTS } from "@/lib/blog-posts";
 import { Badge } from "@/components/ui/badge";
 import { useCreateReview, useCreateJobAlert } from "@workspace/api-client-react";
 import { JobCard } from "@/components/job-card";
+import { JobImage } from "@/components/job-image";
 import { ClientOnly } from "@/components/client-only";
 import { SectionErrorBoundary } from "@/components/section-error-boundary";
 import { Input } from "@/components/ui/input";
@@ -21,17 +24,17 @@ import { COUNTRY_SLUGS, CATEGORY_SLUGS, MAJOR_COUNTRY_SLUGS, comboSlug, CATEGORY
 import heroBackground from "@/assets/hero-handshake-dark.jpg";
 
 const CATEGORIES = [
-  { name: "Magazzino", key: "catMagazzino", icon: "📦", light: "bg-amber-50 hover:bg-amber-100 border-amber-200" },
-  { name: "Logistica", key: "catLogistica", icon: "🚛", light: "bg-blue-50 hover:bg-blue-100 border-blue-200" },
-  { name: "Rider", key: "catRider", icon: "🛵", light: "bg-orange-50 hover:bg-orange-100 border-orange-200" },
-  { name: "Ristorante", key: "catRistorante", icon: "🍽️", light: "bg-red-50 hover:bg-red-100 border-red-200" },
-  { name: "Hotel", key: "catHotel", icon: "🏨", light: "bg-purple-50 hover:bg-purple-100 border-purple-200" },
-  { name: "Badante", key: "catBadante", icon: "👵", light: "bg-rose-50 hover:bg-rose-100 border-rose-200" },
-  { name: "Colf", key: "catColf", icon: "🧹", light: "bg-teal-50 hover:bg-teal-100 border-teal-200" },
-  { name: "Baby-sitter", key: "catBabysitter", icon: "👶", light: "bg-pink-50 hover:bg-pink-100 border-pink-200" },
-  { name: "Edilizia", key: "catEdilizia", icon: "🏗️", light: "bg-yellow-50 hover:bg-yellow-100 border-yellow-200" },
-  { name: "Agricoltura", key: "catAgricoltura", icon: "🌾", light: "bg-green-50 hover:bg-green-100 border-green-200" },
-  { name: "Altro", key: "catAltro", icon: "💼", light: "bg-gray-50 hover:bg-gray-100 border-gray-200" },
+  { name: "Magazzino", key: "catMagazzino", light: "bg-amber-50 hover:bg-amber-100 border-amber-200" },
+  { name: "Logistica", key: "catLogistica", light: "bg-blue-50 hover:bg-blue-100 border-blue-200" },
+  { name: "Rider", key: "catRider", light: "bg-orange-50 hover:bg-orange-100 border-orange-200" },
+  { name: "Ristorante", key: "catRistorante", light: "bg-red-50 hover:bg-red-100 border-red-200" },
+  { name: "Hotel", key: "catHotel", light: "bg-purple-50 hover:bg-purple-100 border-purple-200" },
+  { name: "Badante", key: "catBadante", light: "bg-rose-50 hover:bg-rose-100 border-rose-200" },
+  { name: "Colf", key: "catColf", light: "bg-teal-50 hover:bg-teal-100 border-teal-200" },
+  { name: "Baby-sitter", key: "catBabysitter", light: "bg-pink-50 hover:bg-pink-100 border-pink-200" },
+  { name: "Edilizia", key: "catEdilizia", light: "bg-yellow-50 hover:bg-yellow-100 border-yellow-200" },
+  { name: "Agricoltura", key: "catAgricoltura", light: "bg-green-50 hover:bg-green-100 border-green-200" },
+  { name: "Altro", key: "catAltro", light: "bg-gray-50 hover:bg-gray-100 border-gray-200" },
 ] as const;
 
 export default function Home() {
@@ -161,11 +164,11 @@ export default function Home() {
                     onChange={(e) => setMinSalary(e.target.value)}
                     className="bg-transparent border-none outline-none w-full cursor-pointer text-slate-800 font-semibold text-xs"
                   >
-                    <option value="0">Stipendio: Tutti</option>
-                    <option value="1000">Min. €1.000 / mese</option>
-                    <option value="1500">Min. €1.500 / mese</option>
-                    <option value="2000">Min. €2.000 / mese</option>
-                    <option value="2500">Min. €2.500 / mese</option>
+                    <option value="0">{tr("all")} — €</option>
+                    <option value="1000">Min. €1.000 / {tr("monthly").replace("/", "")}</option>
+                    <option value="1500">Min. €1.500 / {tr("monthly").replace("/", "")}</option>
+                    <option value="2000">Min. €2.000 / {tr("monthly").replace("/", "")}</option>
+                    <option value="2500">Min. €2.500 / {tr("monthly").replace("/", "")}</option>
                   </select>
                 </div>
 
@@ -176,11 +179,11 @@ export default function Home() {
                     onChange={(e) => setContractType(e.target.value)}
                     className="bg-transparent border-none outline-none w-full cursor-pointer text-slate-800 font-semibold text-xs"
                   >
-                    <option value="ALL">Contratto: Tutti</option>
-                    <option value="Tempo indeterminato">Tempo Indeterminato</option>
-                    <option value="Tempo determinato">Tempo Determinato</option>
+                    <option value="ALL">{tr("all")}</option>
+                    <option value="Tempo indeterminato">{tr("contractTempoIndeterminato")}</option>
+                    <option value="Tempo determinato">{tr("contractTempoDeterminato")}</option>
                     <option value="Full-time">Full-Time</option>
-                    <option value="Part-time">Part-Time</option>
+                    <option value="Part-time">{tr("contractPartTime")}</option>
                     <option value="Remote">Remote</option>
                   </select>
                 </div>
@@ -203,7 +206,7 @@ export default function Home() {
                 <p className="text-3xl font-bold font-display text-primary tabular-nums">
                   50+
                 </p>
-                <p className="text-sm font-medium text-muted-foreground mt-1">Aziende Partner</p>
+                <p className="text-sm font-medium text-muted-foreground mt-1"><AutoText>Aziende Partner</AutoText></p>
               </div>
               <div className="flex flex-col items-center justify-center">
                 <p className="text-3xl font-bold font-display text-primary">
@@ -216,7 +219,7 @@ export default function Home() {
                   <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                   {onlineCount}
                 </p>
-                <p className="text-sm font-medium text-muted-foreground mt-1">online ora</p>
+                <p className="text-sm font-medium text-muted-foreground mt-1"><AutoText>online ora</AutoText></p>
               </div>
             </div>
           </div>
@@ -230,19 +233,19 @@ export default function Home() {
             </p>
             <div className="flex flex-wrap justify-center items-center gap-8">
               {[
-                { name: "Magazzino", key: "catMagazzino" as const, emoji: "📦" },
-                { name: "Logistica", key: "catLogistica" as const, emoji: "🚛" },
-                { name: "Ristorante", key: "catRistorante" as const, emoji: "🍽️" },
-                { name: "Hotel", key: "catHotel" as const, emoji: "🏨" },
-                { name: "Badante", key: "catBadante" as const, emoji: "🤝" },
-                { name: "Edilizia", key: "catEdilizia" as const, emoji: "🏗️" },
+                { name: "Magazzino", key: "catMagazzino" as const },
+                { name: "Logistica", key: "catLogistica" as const },
+                { name: "Ristorante", key: "catRistorante" as const },
+                { name: "Hotel", key: "catHotel" as const },
+                { name: "Badante", key: "catBadante" as const },
+                { name: "Edilizia", key: "catEdilizia" as const },
               ].map(c => (
                 <Link
                   key={c.name}
                   href={`/jobs?category=${encodeURIComponent(c.name)}`}
-                  className="flex items-center gap-2 font-bold text-muted-foreground text-sm opacity-60 hover:opacity-100 hover:text-primary transition-all"
+                  className="flex items-center gap-2 font-bold text-muted-foreground text-sm opacity-80 hover:opacity-100 hover:text-primary transition-all group"
                 >
-                  <span className="text-xl">{c.emoji}</span>
+                  <JobImage category={c.name} alt={tr(c.key)} className="w-7 h-7 rounded-full border border-border" />
                   <span>{tr(c.key)}</span>
                 </Link>
               ))}
@@ -327,12 +330,14 @@ export default function Home() {
                 <Link
                   key={cat.name}
                   href={`/jobs?category=${encodeURIComponent(cat.name)}`}
-                  className={`border rounded-xl p-6 text-left transition-all group ${cat.light}`}
+                  className={`border rounded-xl overflow-hidden text-left transition-all group bg-background shadow-sm hover:shadow-md`}
                 >
-                  <div className="text-3xl mb-3">{cat.icon}</div>
-                  <div className="font-bold text-base font-display group-hover:text-primary transition-colors">{tr(cat.key)}</div>
-                  <div className="text-xs text-muted-foreground mt-1 font-medium">
-                    {jobs?.filter(j => j.category === cat.name).length ?? 0} {tr("listings")}
+                  <JobImage category={cat.name} alt={tr(cat.key)} className="w-full aspect-video" overlay />
+                  <div className="p-4">
+                    <div className="font-bold text-base font-display group-hover:text-primary transition-colors">{tr(cat.key)}</div>
+                    <div className="text-xs text-muted-foreground mt-1 font-medium">
+                      {jobs?.filter(j => j.category === cat.name).length ?? 0} {tr("listings")}
+                    </div>
                   </div>
                 </Link>
               ))}
@@ -527,62 +532,56 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Testimonials & Reviews Section */}
+      {/* Editorial Career Guides Section (Original Content for Job Seekers & AdSense Quality) */}
       <section className="py-16 px-4 bg-muted/30 border-t">
         <div className="container mx-auto max-w-5xl">
           <div className="text-center mb-10">
-            <Badge variant="outline" className="mb-3 bg-background border-amber-300 text-amber-800 px-3 py-1 font-bold">
-              ★ Recensioni Verificate
+            <Badge variant="outline" className="mb-3 bg-background border-blue-200 text-blue-800 px-3 py-1 font-bold">
+              <AutoText>Guide Gratuite</AutoText>
             </Badge>
-            <h2 className="text-3xl font-bold font-display text-foreground">Cosa dicono lavoratori e datori di lavoro</h2>
-            <p className="text-muted-foreground text-sm mt-1">Oltre 12.000 lavoratori assunti tramite lavoro8.com in tutta Italia ed Europa</p>
+            <h2 className="text-3xl font-bold font-display text-foreground">
+              <AutoText>Guide pratiche per lavorare in Italia e in Europa</AutoText>
+            </h2>
+            <p className="text-muted-foreground text-sm mt-1">
+              <AutoText>Consigli su contratti, CV Europass, stipendi, documenti e come evitare truffe</AutoText>
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                name: "Marco Rossi",
-                role: "Magazziniere",
-                city: "Piacenza 🇮🇹",
-                company: "DHL Hub",
-                text: "Ho inviato il CV lunedì mattina e mercoledì ho fatto il colloquio. Assunto a tempo indeterminato! La piattaforma è velocissima e gratuita.",
-                rating: 5,
-              },
-              {
-                name: "Elena Dumitru",
-                role: "Assistente Familiare / Badante",
-                city: "Bologna 🇮🇹",
-                company: "Famiglia Privata",
-                text: "Ho trovato lavoro come badante convivente in 3 giorni. Assistenza ottima e contatto diretto col datore senza costi.",
-                rating: 5,
-              },
-              {
-                name: "Giuseppe Moretti",
-                role: "Responsabile Selezioni",
-                city: "Milano 🇮🇹",
-                company: "Logistica Italia S.r.l.",
-                text: "Pubblichiamo annunci su lavoro8.com da 6 mesi. Riceviamo candidature qualificate e verificate ogni giorno. Strumento indispensabile.",
-                rating: 5,
-              },
-            ].map((rev, i) => (
-              <div key={i} className="bg-background border rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-4">
+            {BLOG_POSTS.slice(0, 6).map((post) => (
+              <Link
+                key={post.slug}
+                href={`/blog/${post.slug}`}
+                className="bg-background border rounded-2xl p-6 shadow-sm hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-3 group"
+              >
                 <div className="space-y-2">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(rev.rating)].map((_, r) => (
-                      <Star key={r} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                    ))}
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">{post.flag}</span>
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                      <AutoText>{post.category}</AutoText>
+                    </span>
                   </div>
-                  <p className="text-sm text-foreground italic leading-relaxed font-medium">"{rev.text}"</p>
+                  <h3 className="font-bold text-sm text-foreground group-hover:text-primary transition-colors leading-snug">
+                    <AutoText>{post.title.it}</AutoText>
+                  </h3>
+                  <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+                    <AutoText>{post.excerpt.it}</AutoText>
+                  </p>
                 </div>
-                <div className="pt-3 border-t flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-bold text-foreground">{rev.name}</p>
-                    <p className="text-muted-foreground">{rev.role} · {rev.company}</p>
-                  </div>
-                  <span className="font-medium text-slate-500">{rev.city}</span>
-                </div>
-              </div>
+                <span className="text-xs font-semibold text-primary inline-flex items-center gap-1 pt-2 border-t">
+                  <AutoText>Leggi la guida</AutoText> <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </Link>
             ))}
+          </div>
+
+          <div className="text-center mt-8 flex flex-wrap justify-center gap-3">
+            <Button asChild variant="outline">
+              <Link href="/blog"><AutoText>Vedi tutte le guide</AutoText> <ArrowRight className="w-4 h-4 ml-1" /></Link>
+            </Button>
+            <Button asChild>
+              <Link href="/crea-cv">{tr("createCvGratis")}</Link>
+            </Button>
           </div>
         </div>
       </section>

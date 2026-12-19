@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, ShieldCheck, CheckCircle2, Lock, FileCheck, Building2, UserCheck, AlertTriangle } from "lucide-react";
 import { useSeo } from "@/lib/use-seo";
@@ -75,7 +76,7 @@ export default function TrustSafetyPage() {
               <AlertTriangle className="w-4 h-4 text-amber-600" /> Regole d'oro per i candidati:
             </div>
             <ul className="text-xs text-amber-900/90 space-y-1.5 list-disc pl-4">
-              <li>Non pagare mai somma di denaro per una candidatura o un colloqui di lavoro.</li>
+              <li>Non pagare mai somme di denaro per una candidatura o un colloquio di lavoro.</li>
               <li>Invia il tuo CV solo tramite il nostro form protetto o la chat ufficiale di Lavoro8.com.</li>
               <li>Segnala immediatamente qualsiasi azienda che richieda pagamenti o comportamenti sospetti a <a href="mailto:info@lavoro8.com" className="underline font-bold">info@lavoro8.com</a>.</li>
             </ul>
@@ -90,6 +91,7 @@ export default function TrustSafetyPage() {
 
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

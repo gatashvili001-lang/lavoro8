@@ -3,10 +3,11 @@ import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Building2, Briefcase, Euro, LogIn, ArrowLeft, Share2, CheckCircle2, Clock, Wifi, ArrowRight, MessageCircle, Send } from "lucide-react";
+import { MapPin, Building2, Briefcase, Euro, ArrowLeft, Share2, CheckCircle2, Clock, Wifi, ArrowRight, MessageCircle, Send } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -36,11 +37,13 @@ import { useUser } from "@clerk/react";
 import { CvUpload } from "@/components/cv-upload";
 import { useLang } from "@/lib/lang-context";
 import { useSeo } from "@/lib/use-seo";
-import { getEnrichedDescription } from "@/lib/enrich-description";
+import { LocalizedJobDescription } from "@/components/localized-job-description";
+import { useAutoTranslate, useTranslatedCategory, useTranslatedContract } from "@/lib/auto-translate";
+import { AutoText } from "@/components/auto-text";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { JobAlertWidget } from "@/components/job-alert-widget";
+import { JobImage } from "@/components/job-image";
 
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const SITE_URL = "https://lavoro8.com";
 
 function buildFormSchema(tr: (key: string) => string) {
@@ -161,9 +164,13 @@ export default function JobDetailPage() {
       retry: false,
     }
   });
-  const job = localJob ?? apiJob ?? liveJobs[0];
-  const isLoading = false;
-  const error = null;
+  const job = localJob ?? apiJob;
+  const isLoading = !localJob && !!jobId && apiLoading;
+  const error = !localJob && !apiLoading ? apiError : null;
+  const preTr = job && "translations" in job ? job.translations?.[lang] : undefined;
+  const displayTitle = useAutoTranslate(job?.title, preTr?.title);
+  const displayCategory = useTranslatedCategory(job?.category);
+  const displayContract = useTranslatedContract(preTr?.contractType ?? job?.contractType);
 
   const allJobs = liveJobs;
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -181,32 +188,47 @@ export default function JobDetailPage() {
   useEffect(() => {
     if (!job) return;
 
-    const schemaData = {
+    const hasSalary = !!(job.salaryMin && job.salaryMin > 0);
+    const plainDesc = (job.description || job.title || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const schemaData: Record<string, unknown> = {
       "@context": "https://schema.org/",
       "@type": "JobPosting",
-      "title": job.title,
-      "description": job.description || job.title,
-      "identifier": {
+      title: job.title,
+      description: plainDesc || job.title,
+      identifier: {
         "@type": "PropertyValue",
-        "name": "lavoro8.com",
-        "value": String(job.id)
+        name: "lavoro8.com",
+        value: String(job.id),
       },
-      "datePosted": job.createdAt || new Date().toISOString(),
-      "validThrough": new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-      "employmentType": (job.contractType || "FULL_TIME").toUpperCase().replace("-", "_"),
-      "hiringOrganization": {
+      datePosted: job.createdAt || new Date().toISOString(),
+      validThrough: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+      employmentType: (job.contractType || "FULL_TIME").toUpperCase().replace(/\s+/g, "_").replace(/-/g, "_"),
+      hiringOrganization: {
         "@type": "Organization",
-        "name": job.company || "Azienda Verificata",
-        "sameAs": "https://lavoro8.com"
+        name: job.company || "Azienda Verificata",
+        sameAs: SITE_URL,
       },
-      "jobLocation": {
+      jobLocation: {
         "@type": "Place",
-        "address": {
+        address: {
           "@type": "PostalAddress",
-          "addressLocality": job.city || "Italia",
-          "addressCountry": job.country || "IT"
-        }
-      }
+          addressLocality: job.city || "Italia",
+          addressCountry: job.country || "IT",
+        },
+      },
+      url: `${SITE_URL}/jobs/${job.id}`,
+      ...(hasSalary ? {
+        baseSalary: {
+          "@type": "MonetaryAmount",
+          currency: "EUR",
+          value: {
+            "@type": "QuantitativeValue",
+            minValue: job.salaryMin,
+            maxValue: job.salaryMax,
+            unitText: "MONTH",
+          },
+        },
+      } : {}),
     };
 
     const existing = document.getElementById("jobposting-schema-jsonld");
@@ -221,55 +243,6 @@ export default function JobDetailPage() {
     return () => {
       const el = document.getElementById("jobposting-schema-jsonld");
       if (el) el.remove();
-    };
-  }, [job]);
-
-  useEffect(() => {
-    if (!job) return;
-
-    const hasSalary = !!(job.salaryMin && job.salaryMin > 0);
-    const url = `${SITE_URL}/jobs/${job.id}`;
-
-    const jsonLd: Record<string, unknown> = {
-      "@context": "https://schema.org",
-      "@type": "JobPosting",
-      title: job.title,
-      description: job.description,
-      datePosted: job.createdAt,
-      employmentType: job.contractType || undefined,
-      hiringOrganization: job.company ? {
-        "@type": "Organization",
-        name: job.company,
-      } : undefined,
-      jobLocation: {
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          addressLocality: job.city,
-          addressCountry: job.country || undefined,
-        },
-      },
-      baseSalary: hasSalary ? {
-        "@type": "MonetaryAmount",
-        currency: "EUR",
-        value: {
-          "@type": "QuantitativeValue",
-          minValue: job.salaryMin,
-          maxValue: job.salaryMax,
-          unitText: "MONTH",
-        },
-      } : undefined,
-      url,
-    };
-
-    const script = document.createElement("script");
-    script.type = "application/ld+json";
-    script.text = JSON.stringify(jsonLd);
-    script.dataset.jobSchema = "true";
-    document.head.appendChild(script);
-
-    return () => {
-      document.head.removeChild(script);
     };
   }, [job]);
 
@@ -309,7 +282,7 @@ export default function JobDetailPage() {
         jobCompany: job?.company ?? "",
         jobCategory: job?.category ?? "",
         jobCountry: job?.country ?? "",
-        jobEmail: job?.email ?? undefined,
+        jobEmail: (job && "email" in job ? job.email : undefined) ?? undefined,
       });
       setIsOpen(false);
       form.reset();
@@ -350,6 +323,7 @@ export default function JobDetailPage() {
             <Button asChild variant="outline"><Link href="/jobs">← {tr("backToOffers")}</Link></Button>
           </div>
         </main>
+        <Footer />
       </div>
     );
   }
@@ -422,36 +396,6 @@ export default function JobDetailPage() {
     </Dialog>
   );
 
-  const loginBanner = (
-    <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center p-4 rounded-xl bg-blue-50 border border-blue-200">
-      <div className="flex-1">
-        <p className="font-semibold text-blue-900">{tr("loginToApply")}</p>
-        <p className="text-sm text-blue-700">{tr("loginToApplyDesc")}</p>
-      </div>
-      <div className="flex gap-2 shrink-0">
-        <Button asChild variant="outline" size="sm">
-          <Link href="/sign-in"><LogIn className="w-4 h-4 mr-1.5" />{tr("signIn")}</Link>
-        </Button>
-        <Button asChild size="sm">
-          <Link href="/sign-up">{tr("signUp")}</Link>
-        </Button>
-      </div>
-    </div>
-  );
-
-  if (!job) {
-    return (
-      <div className="min-h-[100dvh] flex flex-col bg-background">
-        <NavBar />
-        <main className="flex-1 container mx-auto px-4 py-16 text-center">
-          <h2 className="text-2xl font-bold mb-4">{tr("jobNotFoundSeo")}</h2>
-          <Button asChild><Link href="/jobs">{tr("viewAllJobs")}</Link></Button>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
   const hasSalary = job.salaryMin && job.salaryMin > 0;
   const similarJobs = Array.isArray(allJobs)
     ? allJobs.filter(j => j && j.id !== job.id && j.category === job.category).slice(0, 3)
@@ -477,11 +421,18 @@ export default function JobDetailPage() {
         </div>
 
         <div className="bg-background rounded-2xl border shadow-sm overflow-hidden">
+          <JobImage
+            category={job.category}
+            title={job.title}
+            alt={displayTitle}
+            className="w-full h-44 sm:h-56"
+            overlay
+          />
           {/* Header */}
           <div className="p-7 md:p-10 border-b">
             <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary" className="text-sm px-3 py-1">{job.category}</Badge>
+                <Badge variant="secondary" className="text-sm px-3 py-1">{displayCategory}</Badge>
                 {jobIsNew && (
                   <Badge className="bg-green-500 text-white text-xs px-2.5 py-1 flex items-center gap-1">
                     ✦ NEW
@@ -496,7 +447,7 @@ export default function JobDetailPage() {
             </div>
 
             <h1 className="text-2xl md:text-4xl font-bold font-display mb-5 leading-tight">
-              {job.title}
+              {displayTitle}
             </h1>
 
             {/* Meta chips */}
@@ -523,7 +474,7 @@ export default function JobDetailPage() {
               {job.contractType && (
                 <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
                   <Briefcase className="w-4 h-4 text-primary shrink-0" />
-                  <span className="text-sm">{job.contractType}</span>
+                  <span className="text-sm">{displayContract}</span>
                 </div>
               )}
               <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
@@ -547,21 +498,16 @@ export default function JobDetailPage() {
               <CheckCircle2 className="w-5 h-5 text-primary" />
               {tr("jobDesc")}
             </h3>
-            <div
-              className="text-muted-foreground leading-relaxed text-[15px] prose prose-sm max-w-none"
-              dangerouslySetInnerHTML={{
-                __html: getEnrichedDescription(
-                  job.title,
-                  job.company,
-                  job.city,
-                  job.category,
-                  job.description,
-                  job.salaryMin,
-                  job.salaryMax,
-                  job.contractType,
-                  lang
-                )
-              }}
+            <LocalizedJobDescription
+              title={job.title}
+              company={job.company}
+              city={job.city}
+              category={job.category}
+              description={job.description}
+              salaryMin={job.salaryMin}
+              salaryMax={job.salaryMax}
+              contractType={job.contractType}
+              translations={"translations" in job ? job.translations : undefined}
             />
           </div>
 
@@ -569,8 +515,8 @@ export default function JobDetailPage() {
           <div className="hidden md:block px-7 md:px-10 pb-8">
             <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-xl p-5 gap-4">
               <div>
-                <p className="font-semibold text-foreground">Interessato a questa posizione?</p>
-                <p className="text-sm text-muted-foreground">Invia la tua candidatura ora — è gratis!</p>
+                <p className="font-semibold text-foreground"><AutoText>Interessato a questa posizione?</AutoText></p>
+                <p className="text-sm text-muted-foreground"><AutoText>Invia la tua candidatura ora — è gratis!</AutoText></p>
               </div>
               {applyDialog}
             </div>
@@ -599,7 +545,7 @@ export default function JobDetailPage() {
             {similarJobs.map(sj => (
               <Link key={sj.id} href={`/jobs/${sj.id}`}>
                 <div className="bg-background border rounded-xl p-4 hover:border-primary/40 hover:shadow-sm transition-all group">
-                  <p className="font-semibold text-sm font-display group-hover:text-primary transition-colors mb-1 line-clamp-2">{sj.title}</p>
+                  <p className="font-semibold text-sm font-display group-hover:text-primary transition-colors mb-1 line-clamp-2"><AutoText>{sj.title}</AutoText></p>
                   {sj.company && <p className="text-xs text-muted-foreground mb-1">{sj.company}</p>}
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mb-2">
                     <MapPin className="w-3 h-3" />{sj.city}
@@ -613,6 +559,8 @@ export default function JobDetailPage() {
           </div>
         </section>
       )}
+
+      <Footer />
 
       {/* Mobile sticky Apply bar */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-background border-t shadow-lg z-40">

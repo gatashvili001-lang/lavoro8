@@ -107,6 +107,7 @@ const REAL_JOB_SOURCES = [
   }
 ];
 
+const JOB_BOT_INTERVAL_MS = 20 * 60 * 1000; // Every 20 minutes
 let botInterval: NodeJS.Timeout | null = null;
 let currentSourceIndex = 0;
 
@@ -114,6 +115,18 @@ export async function publishNextAutoJob() {
   try {
     const jobData = REAL_JOB_SOURCES[currentSourceIndex % REAL_JOB_SOURCES.length];
     currentSourceIndex++;
+
+    // Prevent duplicate titles in the same city from flooding the DB
+    const existing = await db
+      .select({ id: jobsTable.id })
+      .from(jobsTable)
+      .where(eq(jobsTable.title, jobData.title))
+      .limit(1);
+
+    if (existing.length > 0) {
+      console.log(`[JobBot] Skipping duplicate job: ${jobData.title}`);
+      return null;
+    }
 
     const newJob = await db.insert(jobsTable).values({
       title: jobData.title,
@@ -138,9 +151,9 @@ export async function publishNextAutoJob() {
   }
 }
 
-export function startJobBot(intervalMs = 30000) {
+export function startJobBot(intervalMs = JOB_BOT_INTERVAL_MS) {
   if (botInterval) return;
-  console.log(`[JobBot] Started automatic job bot (Interval: ${intervalMs}ms)`);
+  console.log(`[JobBot] Started automatic job bot (Interval: ${intervalMs}ms / ${Math.round(intervalMs / 60000)}m)`);
   botInterval = setInterval(() => {
     publishNextAutoJob();
   }, intervalMs);
@@ -154,17 +167,17 @@ export function stopJobBot() {
   }
 }
 
-// Endpoint to trigger manual or status
-router.post("/api/job-bot/trigger", async (_req, res) => {
+// Mounted at /api in app.ts -> /api/job-bot/trigger and /api/job-bot/status
+router.post("/job-bot/trigger", async (_req, res) => {
   const job = await publishNextAutoJob();
   res.json({ success: true, job });
 });
 
-router.get("/api/job-bot/status", (_req, res) => {
-  res.json({ running: botInterval !== null, intervalMs: 30000 });
+router.get("/job-bot/status", (_req, res) => {
+  res.json({ running: botInterval !== null, intervalMs: JOB_BOT_INTERVAL_MS, intervalMinutes: 20 });
 });
 
-// Auto-start bot on load
-startJobBot(30000);
+// Auto-start bot on load (every 20 minutes)
+startJobBot(JOB_BOT_INTERVAL_MS);
 
 export default router;

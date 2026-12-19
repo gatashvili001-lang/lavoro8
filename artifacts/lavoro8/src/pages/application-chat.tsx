@@ -84,6 +84,13 @@ export default function ApplicationChatPage() {
   const [text, setText] = useState("");
   const [isCompanyTyping, setIsCompanyTyping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const replyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -112,16 +119,19 @@ export default function ApplicationChatPage() {
 
     // Simulate company reply after 2-4 seconds
     setIsCompanyTyping(true);
-    setTimeout(() => {
+    if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current);
+    replyTimeoutRef.current = setTimeout(() => {
       const reply: ChatMessage = {
         id: (Date.now() + 1).toString(),
         senderType: "company",
         text: COMPANY_REPLIES[Math.floor(Math.random() * COMPANY_REPLIES.length)],
         createdAt: new Date().toISOString(),
       };
-      const withReply = [...updated, reply];
-      setMessages(withReply);
-      saveMessages(appId, withReply);
+      setMessages(prev => {
+        const withReply = [...prev, reply];
+        saveMessages(appId, withReply);
+        return withReply;
+      });
       setIsCompanyTyping(false);
       setStatus("replied");
       saveStatus(appId, "replied");
@@ -228,7 +238,10 @@ export default function ApplicationChatPage() {
                       )}
                       <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
                       <p className={`text-[10px] mt-1 ${isApplicant ? "text-primary-foreground/60 text-right" : "text-muted-foreground"}`}>
-                        {format(new Date(msg.createdAt), "HH:mm")}
+                        {(() => {
+                          const d = new Date(msg.createdAt);
+                          return isNaN(d.getTime()) ? "" : format(d, "HH:mm");
+                        })()}
                       </p>
                     </div>
                   </div>

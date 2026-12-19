@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, Mail, Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -82,6 +83,7 @@ export default function ContactPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

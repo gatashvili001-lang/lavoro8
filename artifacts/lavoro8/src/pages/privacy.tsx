@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, Shield } from "lucide-react";
 import { useSeo } from "@/lib/use-seo";
@@ -113,18 +114,19 @@ export default function PrivacyPage() {
             </section>
 
             <section>
-              <h2 className="font-bold text-base text-foreground mb-2">Cookie di terze parti</h2>
+              <h2 className="font-bold text-base text-foreground mb-2">Cookie di terze parti e Google Consent Mode v2</h2>
               <p>Oltre ai cookie propri di lavoro8.com, utilizziamo cookie di terze parti per le seguenti finalità:</p>
               <ul className="list-disc pl-5 space-y-1 mt-2">
                 <li><strong className="text-foreground">Google Analytics</strong>: analisi del traffico e del comportamento degli utenti (anonimizzato)</li>
                 <li><strong className="text-foreground">Google AdSense</strong>: pubblicazione di annunci pubblicitari pertinenti</li>
                 <li><strong className="text-foreground">Clerk</strong>: gestione sicura dell'autenticazione degli utenti</li>
               </ul>
-              <p className="mt-2">Puoi rifiutare i cookie non essenziali tramite il banner che appare al primo accesso al sito. La scelta viene memorizzata per 12 mesi.</p>
+              <p className="mt-2">Per gli utenti nello Spazio Economico Europeo (SEE) e in Italia, lavoro8.com utilizza <strong>Google Consent Mode v2</strong>: i cookie pubblicitari e analitici rimangono disattivati per impostazione predefinita fino a quando non fornisci il tuo consenso esplicito tramite il banner cookie. Puoi rifiutare o revocare il consenso in qualsiasi momento cancellando le preferenze cookie del browser.</p>
             </section>
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

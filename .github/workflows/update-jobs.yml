@@ -1,0 +1,36 @@
+name: Update Jobs Feed (Every 20 Minutes)
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-translate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch and pre-translate latest jobs
+        run: node scripts/fetch-jobs.mjs
+
+      - name: Commit updated jobs feed if changed
+        run: |
+          if [ -n "$(git status --porcelain artifacts/lavoro8/public/jobs-feed.json)" ]; then
+            git config user.name "lavoro8-job-bot"
+            git config user.email "bot@lavoro8.com"
+            git add artifacts/lavoro8/public/jobs-feed.json
+            git commit -m "chore(jobs): auto-update translated jobs feed"
+            git push
+          else
+            echo "No changes in jobs-feed.json"
+          fi

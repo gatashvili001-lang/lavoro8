@@ -3,6 +3,20 @@ import { Button } from "@/components/ui/button";
 import { Cookie, X, ChevronDown, ChevronUp } from "lucide-react";
 import { Link } from "wouter";
 import { useLang } from "@/lib/lang-context";
+import { AutoText } from "@/components/auto-text";
+
+function updateGoogleConsent(granted: boolean) {
+  const state = granted ? "granted" : "denied";
+  const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+  if (typeof w.gtag === "function") {
+    w.gtag("consent", "update", {
+      ad_storage: state,
+      ad_user_data: state,
+      ad_personalization: state,
+      analytics_storage: state,
+    });
+  }
+}
 
 export function CookieBanner() {
   const { tr } = useLang();
@@ -11,16 +25,22 @@ export function CookieBanner() {
 
   useEffect(() => {
     const consent = localStorage.getItem("cookie-consent");
-    if (!consent) setTimeout(() => setVisible(true), 1200);
+    if (!consent) {
+      const t = setTimeout(() => setVisible(true), 1200);
+      return () => clearTimeout(t);
+    }
+    return undefined;
   }, []);
 
   function accept() {
     localStorage.setItem("cookie-consent", "accepted");
+    updateGoogleConsent(true);
     setVisible(false);
   }
 
   function reject() {
     localStorage.setItem("cookie-consent", "rejected");
+    updateGoogleConsent(false);
     setVisible(false);
   }
 
@@ -41,9 +61,9 @@ export function CookieBanner() {
               </p>
               {expanded && (
                 <div className="mt-3 space-y-2 text-xs text-muted-foreground">
-                  <p><strong className="text-foreground">Cookie essenziali</strong> — necessari per il funzionamento del sito (autenticazione, sessione). Sempre attivi.</p>
-                  <p><strong className="text-foreground">Cookie analitici</strong> — ci aiutano a capire come viene usato il sito (Google Analytics). Opzionali.</p>
-                  <p><strong className="text-foreground">Cookie pubblicitari</strong> — Google AdSense per mostrare annunci pertinenti. Opzionali.</p>
+                  <p><strong className="text-foreground"><AutoText>Cookie essenziali</AutoText></strong> — <AutoText>necessari per il funzionamento del sito (autenticazione, sessione). Sempre attivi.</AutoText></p>
+                  <p><strong className="text-foreground"><AutoText>Cookie analitici</AutoText></strong> — <AutoText>ci aiutano a capire come viene usato il sito (Google Analytics). Opzionali.</AutoText></p>
+                  <p><strong className="text-foreground"><AutoText>Cookie pubblicitari</AutoText></strong> — <AutoText>Google AdSense per mostrare annunci pertinenti (Google Consent Mode v2). Opzionali.</AutoText></p>
                   <p className="mt-2">
                     <Link href="/privacy" className="text-primary hover:underline font-medium">Privacy Policy</Link>
                   </p>

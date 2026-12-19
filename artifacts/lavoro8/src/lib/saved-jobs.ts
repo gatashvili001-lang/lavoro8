@@ -35,7 +35,7 @@ export function isJobSaved(id: string | number): boolean {
 export function toggleSaveJob(job: {
   id: string | number;
   title: string;
-  company: string;
+  company?: string | null;
   city?: string | null;
   location?: string | null;
   country?: string | null;

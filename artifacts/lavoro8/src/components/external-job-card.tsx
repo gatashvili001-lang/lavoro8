@@ -5,6 +5,8 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useLang } from "@/lib/lang-context";
 import { BookmarkButton } from "@/components/bookmark-button";
+import { JobImage } from "@/components/job-image";
+import { useAutoTranslate, useTranslatedCategory, useTranslatedContract, type JobTranslationsMap } from "@/lib/auto-translate";
 
 const FLAG_CDN = "https://hatscripts.github.io/circle-flags/flags";
 
@@ -33,6 +35,7 @@ export interface ExternalJob {
   tags: string[];
   postedAt: string;
   description?: string;
+  translations?: JobTranslationsMap;
 }
 
 function CircleFlag({ country, size = 16 }: { country: string; size?: number }) {
@@ -69,19 +72,25 @@ export function ExternalJobCard({ job }: { job: ExternalJob }) {
   const { lang, tr } = useLang();
   const [, setLocation] = useLocation();
 
+  const rawTitle = job?.title || "Offerta di lavoro";
+  const company = job?.company || job?.sourceName || "Azienda Verificata";
+  const location = job?.location || "Europa";
+  const country = job?.country || "IT";
+  const rawSnippet = job?.description
+    ? job.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)
+    : "";
+  const pre = job?.translations?.[lang];
+  const title = useAutoTranslate(rawTitle, pre?.title);
+  const snippetTranslated = useAutoTranslate(rawSnippet, pre?.description ? pre.description.slice(0, 140) : undefined);
+  const snippet = snippetTranslated ? `${snippetTranslated}…` : null;
+  const translatedContract = useTranslatedContract(pre?.contractType ?? job?.contractType);
+  const translatedCategory = useTranslatedCategory(job?.category);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   if (!job) return null;
-
-  const title = job.title || "Offerta di lavoro";
-  const company = job.company || job.sourceName || "Azienda Verificata";
-  const location = job.location || "Europa";
-  const country = job.country || "IT";
-  const snippet = job.description
-    ? job.description.replace(/<[^>]+>/g, "").slice(0, 120).trim() + "…"
-    : null;
 
   const handleNavigate = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -108,7 +117,7 @@ export function ExternalJobCard({ job }: { job: ExternalJob }) {
       <div className="absolute top-0 right-0 flex items-center gap-1.5 z-10 p-2" onClick={(e) => e.stopPropagation()}>
         <BookmarkButton job={job} />
         <span className="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg shadow-sm">
-          {job.sourceName || "External"}
+          {translatedCategory || job.sourceName || "External"}
         </span>
       </div>
 
@@ -122,9 +131,12 @@ export function ExternalJobCard({ job }: { job: ExternalJob }) {
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
           ) : (
-            <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm shrink-0">
-              {company?.[0]?.toUpperCase() ?? "J"}
-            </div>
+            <JobImage
+              category={job.category}
+              title={rawTitle}
+              alt={company}
+              className="w-10 h-10 rounded-lg border"
+            />
           )}
           <div className="min-w-0 flex-1 pr-10">
             <h3 className="font-bold text-base leading-tight mb-1 group-hover:text-blue-600 transition-colors line-clamp-2">
@@ -146,7 +158,7 @@ export function ExternalJobCard({ job }: { job: ExternalJob }) {
           {job.contractType && (
             <div className="flex items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <span>{job.contractType}</span>
+              <span>{translatedContract}</span>
             </div>
           )}
         </div>

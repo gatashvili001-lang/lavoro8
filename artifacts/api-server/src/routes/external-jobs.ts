@@ -35,7 +35,7 @@ export interface ExternalJob {
 }
 
 let cache: { jobs: ExternalJob[]; fetchedAt: number } | null = null;
-const CACHE_TTL = 30 * 60 * 1000;
+const CACHE_TTL = 20 * 60 * 1000; // Refresh every 20 minutes
 
 function inferCountry(location: string): string {
   const loc = location.toLowerCase();

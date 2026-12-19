@@ -1,3 +1,5 @@
+import type { JobTranslationsMap } from "./auto-translate";
+
 export interface Job {
   id: number;
   title: string;
@@ -12,6 +14,7 @@ export interface Job {
   email?: string | null;
   isActive?: boolean | null;
   createdAt: string;
+  translations?: JobTranslationsMap;
 }
 
 import { getEnrichedDescription } from "./enrich-description";
@@ -175,8 +178,10 @@ export function safeFilter(jobs: Job[], opts: {
     if (opts.search) {
       const s = opts.search.toLowerCase();
       const title = (j.title || "").toLowerCase();
-      const desc = (j.description || "").toLowerCase();
-      if (!title.includes(s) && !desc.includes(s)) return false;
+      const company = (j.company || "").toLowerCase();
+      const city = (j.city || "").toLowerCase();
+      const desc = (j.description || "").replace(/<[^>]+>/g, " ").toLowerCase();
+      if (!title.includes(s) && !company.includes(s) && !city.includes(s) && !desc.includes(s)) return false;
     }
     return true;
   });

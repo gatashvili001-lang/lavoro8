@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from "react";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, Calendar, Languages, ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
@@ -224,6 +225,7 @@ export default function BlogPostPage() {
           </Link>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

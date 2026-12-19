@@ -4,12 +4,6 @@
   "buildCommand": "pnpm --filter @workspace/lavoro8 run build",
   "outputDirectory": "artifacts/lavoro8/dist",
   "installCommand": "pnpm install",
-  "crons": [
-    {
-      "path": "/api/cron/fetch-jobs",
-      "schedule": "0 */6 * * *"
-    }
-  ],
   "headers": [
     {
       "source": "/index.html",
@@ -25,6 +19,28 @@
         {
           "key": "Expires",
           "value": "0"
+        }
+      ]
+    },
+    {
+      "source": "/jobs-feed.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/ads.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
         }
       ]
     },

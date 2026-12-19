@@ -13,7 +13,6 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import Home from "@/pages/home";
 import { CookieBanner } from "@/components/cookie-banner";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { generateRandomJob, getDynamicJobs, ensureSeededJobs } from "@/lib/dynamic-jobs";
 
 const JobsPage = lazy(() => import("@/pages/jobs"));
 const JobsRouterPage = lazy(() => import("@/pages/jobs-router"));
@@ -28,6 +27,7 @@ const MyApplicationsPage = lazy(() => import("@/pages/my-applications"));
 const ApplicationChatPage = lazy(() => import("@/pages/application-chat"));
 const ProfilePage = lazy(() => import("@/pages/profile"));
 const PrivacyPage = lazy(() => import("@/pages/privacy"));
+const CookiePolicyPage = lazy(() => import("@/pages/cookie-policy"));
 const TerminiPage = lazy(() => import("@/pages/termini"));
 const RefundsPage = lazy(() => import("@/pages/refunds"));
 const AboutPage = lazy(() => import("@/pages/about"));
@@ -72,7 +72,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: typeof window !== "undefined" ? `${window.location.origin}${basePath}/logo.svg` : `${basePath}/logo.svg`,
     socialButtonsVariant: "blockButton" as const,
   },
   variables: {
@@ -172,7 +172,9 @@ function ClerkQueryClientCacheInvalidator() {
         prevUserIdRef.current = userId;
       });
       return unsubscribe;
-    } catch (_) {}
+    } catch (_) {
+      return undefined;
+    }
   }, [clerk, qc]);
 
   return null;
@@ -208,7 +210,7 @@ function Router() {
         <Route path="/privacy-policy" component={PrivacyPage} />
         <Route path="/termini" component={TerminiPage} />
         <Route path="/terms" component={TerminiPage} />
-        <Route path="/cookie-policy" component={PrivacyPage} />
+        <Route path="/cookie-policy" component={CookiePolicyPage} />
         <Route path="/refunds" component={RefundsPage} />
         <Route path="/about" component={AboutPage} />
         <Route path="/trust-safety" component={TrustSafetyPage} />
@@ -218,6 +220,8 @@ function Router() {
         <Route path="/grazie" component={ThankYouPage} />
         <Route path="/blog/:slug" component={BlogPostPage} />
         <Route path="/blog" component={BlogPage} />
+        <Route path="/guides/:slug" component={BlogPostPage} />
+        <Route path="/guides" component={BlogPage} />
         <Route path="/faq" component={FaqPage} />
         <Route path="/sign-in/*?" component={SignInPage} />
         <Route path="/sign-up/*?" component={SignUpPage} />

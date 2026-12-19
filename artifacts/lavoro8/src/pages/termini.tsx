@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Link } from "wouter";
 import { ArrowLeft, FileText } from "lucide-react";
 import { useSeo } from "@/lib/use-seo";
@@ -106,6 +107,7 @@ export default function TerminiPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

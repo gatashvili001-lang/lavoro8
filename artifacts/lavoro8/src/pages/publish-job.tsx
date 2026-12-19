@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,16 +25,16 @@ import { PremiumModal } from "@/components/premium-modal";
 import { useSeo } from "@/lib/use-seo";
 
 const CATEGORIES = [
-  { value: "Magazzino", labelKey: "catMagazzino", emoji: "📦" },
-  { value: "Logistica", labelKey: "catLogistica", emoji: "🚛" },
-  { value: "Rider", labelKey: "catRider", emoji: "🛵" },
-  { value: "Ristorante", labelKey: "catRistorante", emoji: "🍽️" },
-  { value: "Hotel", labelKey: "catHotel", emoji: "🏨" },
-  { value: "Edilizia", labelKey: "catEdilizia", emoji: "🏗️" },
-  { value: "Agricoltura", labelKey: "catAgricoltura", emoji: "🌾" },
-  { value: "Baby-sitter", labelKey: "catBabysitter", emoji: "👶" },
-  { value: "Badante", labelKey: "catBadanteFull", emoji: "" },
-  { value: "Altro", labelKey: "catAltro", emoji: "💼" },
+  { value: "Magazzino", labelKey: "catMagazzino" },
+  { value: "Logistica", labelKey: "catLogistica" },
+  { value: "Rider", labelKey: "catRider" },
+  { value: "Ristorante", labelKey: "catRistorante" },
+  { value: "Hotel", labelKey: "catHotel" },
+  { value: "Edilizia", labelKey: "catEdilizia" },
+  { value: "Agricoltura", labelKey: "catAgricoltura" },
+  { value: "Baby-sitter", labelKey: "catBabysitter" },
+  { value: "Badante", labelKey: "catBadante" },
+  { value: "Altro", labelKey: "catAltro" },
 ];
 
 const CONTRACT_TYPES = [
@@ -113,7 +114,10 @@ export default function PublishJobPage() {
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}api/stripe/subscription`)
-      .then(res => res.ok ? res.json() : { active: false })
+      .then(res => {
+        const ct = res.headers.get("content-type") ?? "";
+        return res.ok && ct.includes("application/json") ? res.json() : { active: false };
+      })
       .then(data => setIsPremium(Boolean(data.active)))
       .catch(() => setIsPremium(false));
   }, []);
@@ -227,12 +231,12 @@ export default function PublishJobPage() {
                     <FormField control={form.control} name="category" render={({ field }) => (
                       <FormItem>
                         <FormLabel>{tr("category")} *</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger className="h-11"><SelectValue placeholder={tr("selectCategoryPlaceholder")} /></SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {CATEGORIES.map(cat => <SelectItem key={cat.value} value={cat.value}>{cat.emoji ? `${cat.emoji} ` : ""}{tr(cat.labelKey)}</SelectItem>)}
+                            {CATEGORIES.map(cat => <SelectItem key={cat.value} value={cat.value}>{tr(cat.labelKey)}</SelectItem>)}
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -242,7 +246,7 @@ export default function PublishJobPage() {
                     <FormField control={form.control} name="contractType" render={({ field }) => (
                       <FormItem>
                         <FormLabel>{tr("contractTypeLabel")}</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger className="h-11"><SelectValue placeholder={tr("contractTypePlaceholder")} /></SelectTrigger>
                           </FormControl>
@@ -257,7 +261,7 @@ export default function PublishJobPage() {
                     <FormField control={form.control} name="country" render={({ field }) => (
                       <FormItem>
                         <FormLabel>{tr("country")} *</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger className="h-11"><SelectValue placeholder={tr("countryPlaceholder")} /></SelectTrigger>
                           </FormControl>
@@ -479,6 +483,7 @@ export default function PublishJobPage() {
         </div>
 
       </main>
+      <Footer />
     </div>
   );
 }

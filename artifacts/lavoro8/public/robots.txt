@@ -2,6 +2,12 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
 User-agent: GPTBot
 Allow: /
 

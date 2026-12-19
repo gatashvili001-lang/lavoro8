@@ -1,4 +1,6 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { AutoText } from "@/components/auto-text";
 import { Link } from "wouter";
 import { ArrowLeft, Calendar, ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
@@ -25,7 +27,7 @@ export default function BlogPage() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold font-display mb-2">Blog lavoro8.com</h1>
           <p className="text-muted-foreground">
-            Guide pratiche per trovare lavoro in Italia e in Europa, per ogni nazionalità.
+            <AutoText>Guide pratiche per trovare lavoro in Italia e in Europa, per ogni nazionalità.</AutoText>
           </p>
         </div>
 
@@ -33,23 +35,24 @@ export default function BlogPage() {
           {BLOG_POSTS.map((post) => {
             const title = post.title[lang] ?? post.title.it;
             const excerpt = post.excerpt[lang] ?? post.excerpt.it;
+            const hasNative = Boolean(post.title[lang]);
             return (
               <Link key={post.slug} href={`/blog/${post.slug}`}>
                 <div className="bg-background border rounded-2xl p-6 hover:shadow-md transition-shadow cursor-pointer">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-2xl">{post.flag}</span>
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                      {post.category}
+                      <AutoText>{post.category}</AutoText>
                     </span>
                     <span className="text-xs text-muted-foreground flex items-center gap-1 ml-auto">
                       <Calendar className="w-3 h-3" />
                       {new Date(post.publishedAt).toLocaleDateString(lang)}
                     </span>
                   </div>
-                  <h2 className="text-lg font-bold font-display mb-1.5">{title}</h2>
-                  <p className="text-sm text-muted-foreground mb-3">{excerpt}</p>
+                  <h2 className="text-lg font-bold font-display mb-1.5">{hasNative ? title : <AutoText>{title}</AutoText>}</h2>
+                  <p className="text-sm text-muted-foreground mb-3">{hasNative ? excerpt : <AutoText>{excerpt}</AutoText>}</p>
                   <span className="text-sm font-semibold text-primary inline-flex items-center gap-1">
-                    Leggi di più <ArrowRight className="w-3.5 h-3.5" />
+                    <AutoText>Leggi di più</AutoText> <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
               </Link>
@@ -57,6 +60,7 @@ export default function BlogPage() {
           })}
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

@@ -51,11 +51,11 @@ export function useOnlineCount(): number {
         // Register current session timestamp
         sessions[currentTabId] = now;
 
-        // Prune sessions older than 12 seconds
+        // Prune sessions older than 90 seconds
         const activeSessions: Record<string, number> = {};
         let count = 0;
         for (const [id, timestamp] of Object.entries(sessions)) {
-          if (now - timestamp < 12000) {
+          if (now - timestamp < 90000) {
             activeSessions[id] = timestamp;
             count++;
           }
@@ -72,14 +72,14 @@ export function useOnlineCount(): number {
     }
 
     syncOnlinePresence();
-    const interval = setInterval(syncOnlinePresence, 3000);
+    const interval = setInterval(syncOnlinePresence, 30000);
 
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === PRESENCE_KEY && e.newValue) {
         try {
           const sessions: Record<string, number> = JSON.parse(e.newValue);
           const now = Date.now();
-          const activeCount = Object.values(sessions).filter(ts => now - ts < 12000).length;
+          const activeCount = Object.values(sessions).filter(ts => now - ts < 90000).length;
           if (isMounted) setOnlineCount(Math.max(1, activeCount));
         } catch {
           // ignore

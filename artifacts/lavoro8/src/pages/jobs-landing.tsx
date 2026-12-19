@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { JobCard } from "@/components/job-card";
 import { ExternalJobCard, ExternalJob } from "@/components/external-job-card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { COUNTRY_SLUGS, CATEGORY_SLUGS, CITY_LANDING_PAGES, MAJOR_COUNTRY_SLUGS,
 import NotFound from "@/pages/not-found";
 import { useSeo } from "@/lib/use-seo";
 import { safeFilter } from "@/lib/initial-jobs";
+import { useLiveJobs } from "@/lib/dynamic-jobs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const FLAG_CDN = "https://hatscripts.github.io/circle-flags/flags";
@@ -25,8 +27,24 @@ function useExternalJobs(params: { country?: string; category?: string }) {
     queryKey: ["external-jobs-landing", params],
     queryFn: async () => {
       const res = await fetch(`${BASE_URL}/api/external-jobs?${qs.toString()}`);
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
+      const contentType = res.headers.get("content-type") ?? "";
+      if (res.ok && contentType.includes("application/json")) return res.json();
+
+      // Fallback to static 20-minute bot feed (/jobs-feed.json)
+      const feedRes = await fetch(`${BASE_URL}/jobs-feed.json`);
+      const feedCt = feedRes.headers.get("content-type") ?? "";
+      if (!feedRes.ok || !feedCt.includes("application/json")) return { data: [], total: 0 };
+      const feed = await feedRes.json();
+      let list: ExternalJob[] = Array.isArray(feed?.jobs) ? feed.jobs : [];
+      if (params.country) {
+        list = params.country === "IT"
+          ? list.filter(j => j.country === "IT" || j.country === "EU" || j.remote)
+          : list.filter(j => j.country === params.country);
+      }
+      if (params.category) {
+        list = list.filter(j => j.category === params.category);
+      }
+      return { data: list, total: list.length };
     },
     staleTime: 30 * 60 * 1000,
     retry: 1,
@@ -54,7 +72,8 @@ export function JobsLandingContent({
     category: category || undefined,
   });
 
-  const localJobs = safeFilter([], { country: countryCode, city, category });
+  const liveJobs = useLiveJobs();
+  const localJobs = safeFilter(liveJobs, { country: countryCode, city, category });
   const externalJobs = Array.isArray(extData?.data) ? (extData!.data).filter(
     (j) => !city || (j.location || (j as any).city || "")?.toLowerCase().includes(city.toLowerCase())
   ) : [];
@@ -172,6 +191,7 @@ export function JobsLandingContent({
         </div>
 
       </main>
+      <Footer />
     </div>
   );
 }

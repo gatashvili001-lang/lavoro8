@@ -1,4 +1,5 @@
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { Search, Home, Briefcase, ArrowLeft } from "lucide-react";
@@ -67,6 +68,7 @@ export default function NotFound() {
           </Button>
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

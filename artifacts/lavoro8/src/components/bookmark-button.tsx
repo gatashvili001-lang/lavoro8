@@ -8,7 +8,7 @@ interface BookmarkButtonProps {
   job: {
     id: string | number;
     title: string;
-    company: string;
+    company?: string | null;
     city?: string | null;
     location?: string | null;
     country?: string | null;
