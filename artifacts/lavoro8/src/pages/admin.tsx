@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useUser } from "@clerk/react";
+import { Link } from "wouter";
+import { ShieldAlert, LogIn } from "lucide-react";
 import { NavBar } from "@/components/layout/navbar";
 import { useSeo } from "@/lib/use-seo";
 import { Input } from "@/components/ui/input";
@@ -24,9 +27,13 @@ import {
 import { useOnlineCount } from "@/lib/online";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 
+const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS ?? "info@lavoro8.com")
+  .split(",")
+  .map((e: string) => e.trim().toLowerCase())
+  .filter(Boolean);
+
 export default function AdminPage() {
-  const [password, setPassword] = useState("");
-  const [unlocked, setUnlocked] = useState(false);
+  const { user, isLoaded, isSignedIn } = useUser();
 
   useSeo({
     title: "Admin",
@@ -34,32 +41,56 @@ export default function AdminPage() {
     noindex: true,
   });
 
-  if (!unlocked) {
+  if (!isLoaded) {
+    return (
+      <div className="min-h-[100dvh] flex flex-col bg-muted/10 items-center justify-center px-4">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isSignedIn || !user) {
     return (
       <div className="min-h-[100dvh] flex flex-col bg-gradient-to-br from-blue-950 to-blue-900 items-center justify-center px-4">
-        <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full space-y-6">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Briefcase className="w-8 h-8 text-blue-600" />
-            </div>
-            <h1 className="text-2xl font-bold font-display text-foreground">Admin Panel</h1>
-            <p className="text-sm text-muted-foreground mt-1">lavoro8.com — Restricted access</p>
+        <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full space-y-6 text-center">
+          <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto">
+            <Briefcase className="w-8 h-8 text-blue-600" />
           </div>
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            if (password === "admin2024") setUnlocked(true);
-            else alert("Wrong password");
-          }} className="space-y-4">
-            <Input 
-              type="password" 
-              placeholder="Admin password" 
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="text-center tracking-widest"
-              autoFocus
-            />
-            <Button type="submit" className="w-full h-11 text-base font-semibold">Enter Dashboard</Button>
-          </form>
+          <div>
+            <h1 className="text-2xl font-bold font-display text-foreground">Admin Panel</h1>
+            <p className="text-sm text-muted-foreground mt-1">Sign in with your administrator account to continue.</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Button asChild className="w-full h-11 text-base font-semibold gap-2">
+              <Link href="/sign-in"><LogIn className="w-4 h-4" /> Sign In</Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/">Back to Home</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const email = user.primaryEmailAddress?.emailAddress?.toLowerCase() ?? "";
+  const isRoleAdmin = (user.publicMetadata as { role?: string } | undefined)?.role === "admin";
+  const isAllowedEmail = Boolean(email) && ADMIN_EMAILS.includes(email);
+
+  if (!isRoleAdmin && !isAllowedEmail) {
+    return (
+      <div className="min-h-[100dvh] flex flex-col bg-muted/10 items-center justify-center px-4">
+        <div className="bg-background border rounded-2xl shadow-sm p-8 max-w-sm w-full space-y-4 text-center">
+          <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7 text-red-600" />
+          </div>
+          <h1 className="text-xl font-bold font-display text-foreground">Access Denied</h1>
+          <p className="text-sm text-muted-foreground">
+            Your account ({email || "unknown"}) does not have administrator access.
+          </p>
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </div>
       </div>
     );
