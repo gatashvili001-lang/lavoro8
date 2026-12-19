@@ -13,10 +13,10 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_FILE = path.resolve(__dirname, "..", "artifacts", "lavoro8", "public", "jobs-feed.json");
 
-// Pre-translate the newest jobs into the highest-traffic languages
-// (Remaining languages are translated live on the client with localStorage caching.)
+// Pre-translate ALL jobs into the highest-traffic languages.
+// Existing translations from the previous jobs-feed.json are reused so only new/missing entries are translated.
 const PRETRANSLATE_LANGS = ["it", "ka", "en", "de", "uk", "es", "fr"];
-const MAX_PRETRANSLATE_JOBS = 25;
+const TRANSLATE_CONCURRENCY = 6;
 
 function inferCountry(location = "") {
   const loc = String(location).toLowerCase();
@@ -71,16 +71,24 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function translateSnippet(text, targetLang) {
+async function translateSnippet(text, targetLang, attempt = 0) {
   if (!text || text.length < 2) return text;
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    if (res.status === 429 && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      return translateSnippet(text, targetLang, attempt + 1);
+    }
     if (!res.ok) return null;
     const data = await res.json();
     if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
     return data[0].map((s) => (Array.isArray(s) && typeof s[0] === "string" ? s[0] : "")).join("").trim() || null;
   } catch {
+    if (attempt < 1) {
+      await new Promise((r) => setTimeout(r, 500));
+      return translateSnippet(text, targetLang, attempt + 1);
+    }
     return null;
   }
 }
@@ -248,24 +256,33 @@ async function main() {
     return;
   }
 
-  // Carry over cached translations & pre-translate titles for the newest MAX_PRETRANSLATE_JOBS
-  for (let i = 0; i < jobs.length; i++) {
-    const j = jobs[i];
+  // Carry over cached translations & pre-translate titles for ALL jobs missing any target language
+  const tasks = [];
+  for (const j of jobs) {
     if (prevMap.has(j.id)) {
       j.translations = prevMap.get(j.id);
     }
-    if (i < MAX_PRETRANSLATE_JOBS) {
-      j.translations = j.translations || {};
-      for (const lang of PRETRANSLATE_LANGS) {
-        if (!j.translations[lang]?.title) {
-          const tTitle = await translateSnippet(j.title, lang);
-          if (tTitle) {
-            j.translations[lang] = { ...(j.translations[lang] || {}), title: tTitle };
-          }
-        }
+    j.translations = j.translations || {};
+    for (const lang of PRETRANSLATE_LANGS) {
+      if (!j.translations[lang]?.title) {
+        tasks.push({ job: j, lang });
       }
     }
   }
+
+  console.log(`[fetch-jobs] Translating ${tasks.length} missing title entries (concurrency=${TRANSLATE_CONCURRENCY})...`);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < tasks.length) {
+      const idx = cursor++;
+      const { job, lang } = tasks[idx];
+      const tTitle = await translateSnippet(job.title, lang);
+      if (tTitle) {
+        job.translations[lang] = { ...(job.translations[lang] || {}), title: tTitle };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: TRANSLATE_CONCURRENCY }, () => worker()));
 
   const payload = {
     updatedAt: new Date().toISOString(),
