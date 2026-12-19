@@ -178,6 +178,7 @@ async function fetchAllSources() {
     fetchJson("https://himalayas.app/jobs/api?limit=40").then((d) =>
       (d.jobs || []).map((j) => {
         const loc = j.locationRestrictions?.join(", ") || j.country || "USA / Europa";
+        const applyUrl = j.applicationLink || j.applicationUrl || j.url || (j.companySlug && j.slug ? `https://himalayas.app/companies/${j.companySlug}/jobs/${j.slug}` : "");
         return {
           id: `him-${j.id || j.slug}`,
           title: j.title,
@@ -186,9 +187,9 @@ async function fetchAllSources() {
           country: inferCountry(loc),
           category: inferCategory(j.categories || [], j.title, [j.employmentType || ""], (j.description || "").slice(0, 200)),
           contractType: inferContract([j.employmentType || ""]),
-          url: j.applicationUrl || j.url,
+          url: applyUrl,
           logo: j.companyLogo || undefined,
-          source: j.applicationUrl || j.url,
+          source: applyUrl,
           sourceName: "Himalayas",
           remote: true,
           tags: (j.categories || []).slice(0, 4),
