@@ -7,6 +7,8 @@ import {
   applicationsTable,
   applicationMessagesTable,
   applicationEventsTable,
+  companiesTable,
+  jobAlertsTable,
   jobsTable,
 } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
@@ -139,6 +141,52 @@ router.get("/me/export", requireAuth, async (req: AuthenticatedRequest, res) => 
   });
 });
 
+// ─── Candidate Job Alerts ────────────────────────────────────────────────────
+router.get("/me/job-alerts", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const user = await clerkClient.users.getUser(req.authUserId!).catch(() => null);
+  const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress
+    ?? user?.emailAddresses[0]?.emailAddress;
+  if (!email) {
+    res.json([]);
+    return;
+  }
+
+  const rows = await db
+    .select()
+    .from(jobAlertsTable)
+    .where(eq(jobAlertsTable.email, email.toLowerCase()))
+    .orderBy(sql`${jobAlertsTable.createdAt} desc`);
+
+  res.json(rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })));
+});
+
+router.delete("/me/job-alerts/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid alert ID" });
+    return;
+  }
+  const user = await clerkClient.users.getUser(req.authUserId!).catch(() => null);
+  const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress
+    ?? user?.emailAddresses[0]?.emailAddress;
+  if (!email) {
+    res.status(403).json({ error: "Email not resolved for account" });
+    return;
+  }
+
+  const [deleted] = await db
+    .delete(jobAlertsTable)
+    .where(and(eq(jobAlertsTable.id, id), eq(jobAlertsTable.email, email.toLowerCase())))
+    .returning();
+
+  if (!deleted) {
+    res.status(404).json({ error: "Job alert not found" });
+    return;
+  }
+
+  res.status(204).send();
+});
+
 // ─── GDPR Account Deletion ───────────────────────────────────────────────────
 router.delete("/me", requireAuth, async (req: AuthenticatedRequest, res) => {
   const userId = req.authUserId!;
@@ -149,12 +197,33 @@ router.delete("/me", requireAuth, async (req: AuthenticatedRequest, res) => {
     .from(userProfilesTable)
     .where(eq(userProfilesTable.userId, userId));
 
-  // 1. Delete private CV object from R2/S3 if present
-  if (profile?.defaultCvKey && getS3Config()) {
-    try {
-      await deletePrivateObject(profile.defaultCvKey);
-    } catch {
-      warnings.push("Private CV object could not be removed from storage immediately.");
+  const userApps = await db
+    .select({ cvUrl: applicationsTable.cvUrl })
+    .from(applicationsTable)
+    .where(eq(applicationsTable.userId, userId));
+
+  const ownedCompanies = await db
+    .select({ verificationDocKey: companiesTable.verificationDocKey })
+    .from(companiesTable)
+    .where(eq(companiesTable.ownerUserId, userId));
+
+  // 1. Collect & delete ALL private objects from R2/S3 belonging to this user
+  const objectKeys = new Set<string>();
+  if (profile?.defaultCvKey) objectKeys.add(profile.defaultCvKey);
+  for (const app of userApps) {
+    if (app.cvUrl && app.cvUrl.startsWith("cvs/")) objectKeys.add(app.cvUrl);
+  }
+  for (const comp of ownedCompanies) {
+    if (comp.verificationDocKey) objectKeys.add(comp.verificationDocKey);
+  }
+
+  if (objectKeys.size > 0 && getS3Config()) {
+    for (const key of objectKeys) {
+      try {
+        await deletePrivateObject(key);
+      } catch {
+        warnings.push(`Private object could not be removed from storage: ${key}`);
+      }
     }
   }
 

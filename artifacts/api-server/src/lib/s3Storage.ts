@@ -117,6 +117,7 @@ export async function putPrivateObject(key: string, body: Buffer, contentType = 
     method: "PUT",
     headers: {
       "Content-Type": contentType,
+      "X-Content-Type-Options": "nosniff",
       "x-amz-content-sha256": payloadHash,
       "x-amz-date": amzDate,
       Authorization: authorization,
@@ -210,6 +211,7 @@ export function getSignedDownloadUrl(key: string, expiresInSeconds = 300): strin
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(Math.min(Math.max(expiresInSeconds, 60), 600)),
     "X-Amz-SignedHeaders": "host",
+    "response-content-disposition": 'attachment; filename="cv.pdf"',
   });
   params.sort();
 

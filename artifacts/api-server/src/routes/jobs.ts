@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, jobsTable, applicationsTable, applicationEventsTable, jobAlertsTable } from "@workspace/db";
+import { db, jobsTable, companiesTable, applicationsTable, applicationEventsTable, jobAlertsTable } from "@workspace/db";
 import { eq, ilike, and, or, sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import {
@@ -101,6 +101,15 @@ router.get("/jobs", async (req, res) => {
       conditions.push(sql`${jobsTable.salaryMax} >= ${Math.floor(minSal)}`);
     }
   }
+  if (req.query.salaryMax) {
+    const maxSal = Number(req.query.salaryMax);
+    if (Number.isFinite(maxSal) && maxSal > 0) {
+      conditions.push(sql`${jobsTable.salaryMin} <= ${Math.floor(maxSal)}`);
+    }
+  }
+  if (typeof req.query.contractType === "string" && req.query.contractType.trim()) {
+    conditions.push(ilike(jobsTable.contractType, `%${req.query.contractType.trim()}%`));
+  }
 
   const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
   const page = Math.max(1, Number(req.query.page) || 1);
@@ -117,15 +126,23 @@ router.get("/jobs", async (req, res) => {
       .from(jobsTable)
       .where(whereClause);
     const items = await db
-      .select()
+      .select({
+        job: jobsTable,
+        companyVerificationStatus: companiesTable.verificationStatus,
+      })
       .from(jobsTable)
+      .leftJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
       .where(whereClause)
       .orderBy(orderSql)
       .limit(limit)
       .offset((page - 1) * limit);
 
     res.json({
-      items: items.map(j => ({ ...j, createdAt: j.createdAt.toISOString() })),
+      items: items.map(({ job: j, companyVerificationStatus }) => ({
+        ...j,
+        company_verification_status: companyVerificationStatus === "verified" ? "verified" : (companyVerificationStatus ?? "unverified"),
+        createdAt: j.createdAt.toISOString(),
+      })),
       total: countRow.count,
       page,
       limit,
@@ -135,12 +152,22 @@ router.get("/jobs", async (req, res) => {
   }
 
   const jobs = await db
-    .select()
+    .select({
+      job: jobsTable,
+      companyVerificationStatus: companiesTable.verificationStatus,
+    })
     .from(jobsTable)
+    .leftJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
     .where(whereClause)
     .orderBy(orderSql);
 
-  res.json(jobs.map(j => ({ ...j, createdAt: j.createdAt.toISOString() })));
+  res.json(
+    jobs.map(({ job: j, companyVerificationStatus }) => ({
+      ...j,
+      company_verification_status: companyVerificationStatus === "verified" ? "verified" : (companyVerificationStatus ?? "unverified"),
+      createdAt: j.createdAt.toISOString(),
+    })),
+  );
 });
 
 router.post("/jobs", requireEmployer, async (req: AuthenticatedRequest, res) => {
@@ -214,8 +241,16 @@ router.get("/jobs/:id", async (req, res) => {
   const parsed = GetJobParams.safeParse({ id: Number(req.params.id) });
   if (!parsed.success) return res.status(400).json({ error: "ID non valido" });
 
-  const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, parsed.data.id));
-  if (!job) return res.status(404).json({ error: "Annuncio non trovato" });
+  const [row] = await db
+    .select({
+      job: jobsTable,
+      companyVerificationStatus: companiesTable.verificationStatus,
+    })
+    .from(jobsTable)
+    .leftJoin(companiesTable, eq(jobsTable.companyId, companiesTable.id))
+    .where(eq(jobsTable.id, parsed.data.id));
+  if (!row) return res.status(404).json({ error: "Annuncio non trovato" });
+  const job = row.job;
 
   if (job.status !== "active") {
     const auth = getAuth(req);
@@ -225,7 +260,11 @@ router.get("/jobs/:id", async (req, res) => {
     }
   }
 
-  res.json({ ...job, createdAt: job.createdAt.toISOString() });
+  res.json({
+    ...job,
+    company_verification_status: row.companyVerificationStatus === "verified" ? "verified" : (row.companyVerificationStatus ?? "unverified"),
+    createdAt: job.createdAt.toISOString(),
+  });
 });
 
 router.patch("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -235,8 +274,11 @@ router.patch("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) =>
   const [existing] = await db.select().from(jobsTable).where(eq(jobsTable.id, id));
   if (!existing) return res.status(404).json({ error: "Annuncio non trovato" });
 
-  const isOwner = Boolean(existing.userId) && existing.userId === req.authUserId;
   const isAdmin = req.userRole === "admin";
+  if (existing.userId === null && !isAdmin) {
+    return res.status(403).json({ error: "Non autorizzato a modificare questo annuncio legacy" });
+  }
+  const isOwner = Boolean(existing.userId) && existing.userId === req.authUserId;
   if (!isOwner && !isAdmin) {
     return res.status(403).json({ error: "Non autorizzato a modificare questo annuncio" });
   }

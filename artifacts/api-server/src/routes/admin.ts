@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { eq, sql, and } from "drizzle-orm";
 import { requireAdmin, type AuthenticatedRequest } from "../middlewares/auth";
+import { getSignedDownloadUrl, getS3Config } from "../lib/s3Storage";
 
 const router = Router();
 router.use("/admin", requireAdmin);
@@ -116,6 +117,31 @@ router.get("/admin/companies", async (_req, res) => {
     .orderBy(sql`${companiesTable.createdAt} desc`)
     .limit(200);
   res.json(companies);
+});
+
+router.get("/admin/companies/:id/verification-doc-url", async (req: AuthenticatedRequest, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid company ID" });
+    return;
+  }
+  const [company] = await db
+    .select()
+    .from(companiesTable)
+    .where(eq(companiesTable.id, id));
+
+  if (!company || !company.verificationDocKey) {
+    res.status(404).json({ error: "Verification document not found" });
+    return;
+  }
+  if (!getS3Config()) {
+    res.status(503).json({ error: "Private object storage is not configured" });
+    return;
+  }
+
+  const url = getSignedDownloadUrl(company.verificationDocKey, 300);
+  await logAdminAction(req.authUserId!, "company.verification_doc.viewed", "company", id);
+  res.json({ url, expiresInSeconds: 300 });
 });
 
 router.patch("/admin/companies/:id/verification", async (req: AuthenticatedRequest, res) => {

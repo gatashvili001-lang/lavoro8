@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { db, userProfilesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { sendEmail, renderEmailLayout } from "../lib/email";
 
 export type UserRole = "candidate" | "employer" | "admin";
 
@@ -43,7 +44,25 @@ export async function getOrCreateUserProfile(userId: string) {
     .onConflictDoNothing()
     .returning();
 
-  if (created) return created;
+  if (created) {
+    // Non-blocking welcome email on first profile creation
+    void resolveUserEmail(userId).then((email) => {
+      if (!email) return;
+      const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
+      return sendEmail({
+        to: email,
+        subject: "Welcome to lavoro8.com",
+        html: renderEmailLayout({
+          locale: "en",
+          heading: "Welcome to lavoro8.com",
+          bodyText: "Your account is ready. Complete your profile, upload your CV, and start applying to verified jobs across Europe.",
+          ctaLabel: "Open Profile",
+          ctaUrl: `${appUrl}/profilo`,
+        }),
+      });
+    }).catch(() => {});
+    return created;
+  }
 
   const [refetched] = await db
     .select()
