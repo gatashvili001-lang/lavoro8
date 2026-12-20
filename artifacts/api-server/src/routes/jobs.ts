@@ -95,8 +95,9 @@ router.get("/jobs", async (req, res) => {
   if (req.query.openToForeignWorkers === "true") {
     conditions.push(eq(jobsTable.openToForeignWorkers, true));
   }
-  if (req.query.salaryMin) {
-    const minSal = Number(req.query.salaryMin);
+  const rawSalaryMin = req.query.salaryMin ?? req.query.minSalary;
+  if (rawSalaryMin) {
+    const minSal = Number(rawSalaryMin);
     if (Number.isFinite(minSal) && minSal > 0) {
       conditions.push(sql`${jobsTable.salaryMax} >= ${Math.floor(minSal)}`);
     }
