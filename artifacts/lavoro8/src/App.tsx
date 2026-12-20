@@ -12,6 +12,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import Home from "@/pages/home";
 import { CookieBanner } from "@/components/cookie-banner";
+import { AdSenseLoader } from "@/components/adsense-loader";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 
 const JobsPage = lazy(() => import("@/pages/jobs"));
@@ -264,6 +265,7 @@ function ClerkProviderWithRoutes() {
         <ClerkQueryClientCacheInvalidator />
         <OnlinePinger />
         <TooltipProvider>
+          <AdSenseLoader />
           <AppSidebar />
           <Router />
           <Toaster />
