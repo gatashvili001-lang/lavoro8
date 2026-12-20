@@ -1,4 +1,6 @@
 import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
+import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
+import { ReportJobModal } from "@/components/report-job-modal";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -448,6 +450,9 @@ export default function JobDetailPage() {
                 <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
                   <Building2 className="w-4 h-4 text-primary shrink-0" />
                   <span className="font-semibold text-sm">{job.company}</span>
+                  <VerifiedEmployerBadge
+                    verificationStatus={(job as { company_verification_status?: string | null }).company_verification_status}
+                  />
                 </div>
               )}
               <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
@@ -476,8 +481,9 @@ export default function JobDetailPage() {
             </div>
 
             {/* Apply section — desktop */}
-            <div className="hidden md:block">
+            <div className="hidden md:flex items-center gap-3 flex-wrap">
               {applyDialog}
+              <ReportJobModal jobId={job.id} jobTitle={job.title} />
             </div>
 
             {/* Social Share Widget */}
