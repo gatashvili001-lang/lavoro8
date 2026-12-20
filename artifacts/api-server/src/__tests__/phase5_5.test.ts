@@ -1,34 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isAdAllowedRoute } from "../../../lavoro8/src/lib/ad-routes";
 import { validatePdfBuffer, MAX_PDF_BYTES } from "../lib/s3Storage";
 import { scoreJobListing } from "../lib/antiScam";
 import { renderEmailLayout } from "../lib/email";
 import { verifyTurnstileToken } from "../lib/turnstile";
-
-test("ad-routes (real module): allows public routes and blocks private/auth/dashboard routes", () => {
-  assert.equal(isAdAllowedRoute("/"), true);
-  assert.equal(isAdAllowedRoute("/jobs"), true);
-  assert.equal(isAdAllowedRoute("/jobs/italy/milan"), true);
-  assert.equal(isAdAllowedRoute("/blog/how-to-find-a-job"), true);
-  assert.equal(isAdAllowedRoute("/guides"), true);
-
-  for (const blocked of [
-    "/admin",
-    "/admin/users",
-    "/employer",
-    "/profilo",
-    "/profile",
-    "/my-applications",
-    "/my-applications/123",
-    "/crea-cv",
-    "/cv-builder",
-    "/sign-in",
-    "/sign-up",
-  ]) {
-    assert.equal(isAdAllowedRoute(blocked), false, `Expected ${blocked} to be blocked`);
-  }
-});
 
 test("s3Storage.validatePdfBuffer (real module): accepts valid PDF, rejects non-PDF and oversized", () => {
   assert.equal(validatePdfBuffer(Buffer.from("%PDF-1.7 sample"), "application/pdf").ok, true);

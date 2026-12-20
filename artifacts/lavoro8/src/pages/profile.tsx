@@ -18,6 +18,7 @@ import { CvUpload } from "@/components/cv-upload";
 import { useSeo } from "@/lib/use-seo";
 import { loadApplications } from "@/lib/local-applications";
 import { JobImage } from "@/components/job-image";
+import { GdprAccountControls } from "@/components/gdpr-account-controls";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -426,7 +427,30 @@ function SettingsPanel() {
         ) : (
           <>
             <Textarea placeholder={tr("reportPlaceholder")} className="min-h-[120px] resize-none" value={reportText} onChange={(e) => setReportText(e.target.value)} />
-            <Button variant="destructive" className="w-full" disabled={!reportText.trim()} onClick={() => { setReportSent(true); setReportText(""); }}>
+            <Button
+              variant="destructive"
+              className="w-full"
+              disabled={!reportText.trim()}
+              onClick={async () => {
+                try {
+                  const res = await fetch("/api/contact", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      name: "Profile Report",
+                      email: "noreply@lavoro8.com",
+                      subject: "User Report from Profile",
+                      message: reportText.trim(),
+                    }),
+                  });
+                  if (!res.ok) return;
+                  setReportSent(true);
+                  setReportText("");
+                } catch {
+                  // Do not fake success if the API is unreachable
+                }
+              }}
+            >
               {tr("submitReport")}
             </Button>
           </>
@@ -437,6 +461,8 @@ function SettingsPanel() {
 
   return (
     <div className="space-y-3">
+      {/* GDPR Data Export & Account Deletion */}
+      <GdprAccountControls />
       {/* Language selector */}
       <div className="bg-background border rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b bg-muted/30">
