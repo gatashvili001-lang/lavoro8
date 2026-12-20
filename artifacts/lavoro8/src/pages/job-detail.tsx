@@ -35,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useUser } from "@clerk/react";
+import { useUser, useAuth } from "@clerk/react";
 import { CvUpload } from "@/components/cv-upload";
 import { useLang } from "@/lib/lang-context";
 import { useSeo } from "@/lib/use-seo";
@@ -142,6 +142,7 @@ export default function JobDetailPage() {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const { user, isLoaded } = useUser();
+  const { isSignedIn, getToken } = useAuth();
   const [cvUrl, setCvUrl] = useState<string | null>(null);
   const [cvError, setCvError] = useState<string | null>(null);
   const { tr, lang } = useLang();
@@ -264,9 +265,13 @@ export default function JobDetailPage() {
     setCvError(null);
     setIsSubmitting(true);
     try {
+      const token = isSignedIn ? await getToken() : null;
       const res = await fetch(`/api/jobs/${jobId}/apply`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           name: values.name,
           email: values.email,
@@ -406,7 +411,14 @@ export default function JobDetailPage() {
                   type="button"
                   onClick={async () => {
                     try {
-                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`);
+                      if (!isSignedIn) {
+                        setCvError("Please sign in to preview your private CV.");
+                        return;
+                      }
+                      const token = await getToken();
+                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
                       const data = await r.json().catch(() => ({}));
                       if (r.ok && data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
                       else setCvError(data?.error || "Could not preview CV");
