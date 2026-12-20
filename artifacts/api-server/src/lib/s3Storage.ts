@@ -189,8 +189,22 @@ export async function deletePrivateObject(key: string): Promise<void> {
   }
 }
 
+function rfc3986Encode(str: string): string {
+  return encodeURIComponent(str).replace(/[!'()*]/g, (c) =>
+    `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function buildCanonicalQueryString(entries: Record<string, string>): string {
+  return Object.keys(entries)
+    .sort()
+    .map((k) => `${rfc3986Encode(k)}=${rfc3986Encode(entries[k])}`)
+    .join("&");
+}
+
 /**
  * Generates a short-lived presigned GET URL (default: 300 seconds = 5 minutes).
+ * Uses strict RFC 3986 percent-encoding (%20 for spaces) so SigV4 matches Cloudflare R2 / S3.
  */
 export function getSignedDownloadUrl(key: string, expiresInSeconds = 300): string {
   const cfg = getS3Config();
@@ -205,20 +219,20 @@ export function getSignedDownloadUrl(key: string, expiresInSeconds = 300): strin
   const credentialScope = `${dateStamp}/${cfg.region}/${service}/aws4_request`;
 
   const url = new URL(`${cfg.endpoint}/${cfg.bucket}/${encodeS3Path(key)}`);
-  const params = new URLSearchParams({
+  const queryEntries: Record<string, string> = {
     "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
     "X-Amz-Credential": `${cfg.accessKeyId}/${credentialScope}`,
     "X-Amz-Date": amzDate,
     "X-Amz-Expires": String(Math.min(Math.max(expiresInSeconds, 60), 600)),
     "X-Amz-SignedHeaders": "host",
     "response-content-disposition": 'attachment; filename="cv.pdf"',
-  });
-  params.sort();
+  };
+  const canonicalQuery = buildCanonicalQueryString(queryEntries);
 
   const canonicalRequest = [
     "GET",
     url.pathname,
-    params.toString(),
+    canonicalQuery,
     `host:${url.host}\n`,
     "host",
     "UNSIGNED-PAYLOAD",
@@ -233,8 +247,6 @@ export function getSignedDownloadUrl(key: string, expiresInSeconds = 300): strin
 
   const signingKey = getSigningKey(cfg.secretAccessKey, dateStamp, cfg.region, service);
   const signature = hmac(signingKey, stringToSign).toString("hex");
-  params.set("X-Amz-Signature", signature);
 
-  url.search = params.toString();
-  return url.toString();
+  return `${url.origin}${url.pathname}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }

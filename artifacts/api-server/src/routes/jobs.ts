@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, jobsTable, companiesTable, applicationsTable, applicationEventsTable, jobAlertsTable } from "@workspace/db";
 import { eq, ilike, and, or, sql } from "drizzle-orm";
-import { getAuth } from "@clerk/express";
+import { getAuth, clerkClient } from "@clerk/express";
 import {
   ListJobsQueryParams,
   CreateJobBody,
@@ -401,7 +401,7 @@ router.post("/jobs/:id/apply", async (req, res) => {
     actorUserId: userId,
   });
 
-  // Non-blocking transactional confirmation email (does not fail the request if email isn't configured)
+  // Non-blocking transactional confirmation email to candidate
   const copy = getEmailCopy(typeof req.body?.locale === "string" ? req.body.locale : "en");
   const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
   void sendEmail({
@@ -415,6 +415,30 @@ router.post("/jobs/:id/apply", async (req, res) => {
       ctaUrl: `${appUrl}/my-applications`,
     }),
   });
+
+  // Non-blocking employer new-applicant notification (links to /employer; zero CV attachments)
+  if (job.userId) {
+    void clerkClient.users
+      .getUser(job.userId)
+      .then((owner) => {
+        const ownerEmail =
+          owner.emailAddresses.find((e) => e.id === owner.primaryEmailAddressId)?.emailAddress ??
+          owner.emailAddresses[0]?.emailAddress;
+        if (!ownerEmail) return;
+        return sendEmail({
+          to: ownerEmail,
+          subject: `New applicant for "${job.title}"`,
+          html: renderEmailLayout({
+            locale: "en",
+            heading: "New job application received",
+            bodyText: `${bodyParsed.data.name} applied for "${job.title}". Review the application and download the CV securely from your employer dashboard.`,
+            ctaLabel: "Open Employer Dashboard",
+            ctaUrl: `${appUrl}/employer`,
+          }),
+        });
+      })
+      .catch(() => {});
+  }
 
   res.status(201).json({ ...application, createdAt: application.createdAt.toISOString() });
 });
