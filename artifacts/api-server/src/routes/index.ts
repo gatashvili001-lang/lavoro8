@@ -20,6 +20,7 @@ import employerRouter from "./employer";
 import alertsRouter from "./alerts";
 import adminRouter from "./admin";
 import reportsRouter from "./reports";
+import sitemapRouter from "./sitemap";
 
 const router: IRouter = Router();
 
@@ -44,5 +45,6 @@ router.use(employerRouter);
 router.use(alertsRouter);
 router.use(adminRouter);
 router.use(reportsRouter);
+router.use(sitemapRouter);
 
 export default router;

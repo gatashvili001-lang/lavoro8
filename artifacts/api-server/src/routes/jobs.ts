@@ -269,6 +269,24 @@ router.patch("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) =>
     return res.status(400).json({ error: "Nessun campo valido da aggiornare" });
   }
 
+  // Re-run anti-scam risk scoring on edits so approved jobs cannot be edited into scams
+  if (!isAdmin && (patch.title || patch.description || patch.company || patch.city)) {
+    const assessment = scoreJobListing({
+      title: String(patch.title ?? existing.title),
+      description: String(patch.description ?? existing.description),
+      company: String(patch.company ?? existing.company ?? ""),
+      city: String(patch.city ?? existing.city),
+      salaryMin: typeof patch.salaryMin === "number" ? patch.salaryMin : existing.salaryMin,
+      salaryMax: typeof patch.salaryMax === "number" ? patch.salaryMax : existing.salaryMax,
+    });
+    patch.riskScore = assessment.riskScore;
+    patch.flagReason = assessment.reasons.length > 0 ? assessment.reasons.join("; ") : null;
+    if (assessment.shouldFlag) {
+      patch.status = "flagged";
+      patch.isActive = false;
+    }
+  }
+
   const [updated] = await db
     .update(jobsTable)
     .set(patch)
