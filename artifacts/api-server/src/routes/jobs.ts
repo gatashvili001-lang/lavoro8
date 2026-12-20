@@ -20,6 +20,7 @@ import {
 } from "../middlewares/auth";
 import { generateUnsubscribeToken } from "./alerts";
 import { sendEmail, renderEmailLayout, getEmailCopy } from "../lib/email";
+import { scoreJobListing } from "../lib/antiScam";
 
 const router = Router();
 
@@ -148,13 +149,25 @@ router.post("/jobs", requireEmployer, async (req: AuthenticatedRequest, res) => 
     return res.status(400).json({ error: "Dati non validi" });
   }
 
+  const assessment = scoreJobListing({
+    title: parsed.data.title,
+    description: parsed.data.description,
+    company: parsed.data.company,
+    city: parsed.data.city,
+    salaryMin: parsed.data.salaryMin,
+    salaryMax: parsed.data.salaryMax,
+  });
+
   const [job] = await db
     .insert(jobsTable)
     .values({
       ...parsed.data,
       userId: req.authUserId!,
       source: "manual",
-      status: "active",
+      status: assessment.shouldFlag ? "flagged" : "active",
+      isActive: !assessment.shouldFlag,
+      riskScore: assessment.riskScore,
+      flagReason: assessment.reasons.length > 0 ? assessment.reasons.join("; ") : null,
     })
     .returning();
 
