@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useAuth } from "@clerk/react";
 import { NavBar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { useSeo } from "@/lib/use-seo";
@@ -13,8 +14,10 @@ import { JobImage } from "@/components/job-image";
 type AppStatus = "pending" | "viewed" | "reviewing" | "replied" | "accepted" | "rejected";
 
 const STATUS_CONFIG: Record<string, { label: string; icon: typeof Clock; color: string }> = {
+  sent:       { label: "Inviata",                   icon: Clock,         color: "bg-yellow-100 text-yellow-800 border-yellow-300" },
   pending:    { label: "Inviata",                   icon: Clock,         color: "bg-yellow-100 text-yellow-800 border-yellow-300" },
   viewed:     { label: "Visualizzata dall'azienda", icon: Eye,           color: "bg-blue-100 text-blue-800 border-blue-300" },
+  interview:  { label: "Colloquio",                 icon: MessageCircle, color: "bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold" },
   reviewing:  { label: "In valutazione",            icon: Clock,         color: "bg-amber-100 text-amber-900 border-amber-300" },
   replied:    { label: "✉️ Risposta dall'azienda",   icon: MessageCircle, color: "bg-purple-100 text-purple-800 border-purple-300 font-bold" },
   accepted:   { label: "✅ Candidatura Accettata",   icon: CheckCircle2,  color: "bg-green-100 text-green-800 border-green-300 font-bold" },
@@ -33,15 +36,47 @@ function formatDate(dateStr: string) {
 
 export default function MyApplicationsPage() {
   const [, navigate] = useLocation();
+  const { isSignedIn, getToken } = useAuth();
   const [applications, setApplications] = useState<StoredApplication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   useSeo({ title: "Le mie candidature | lavoro8.com", description: "Monitora lo stato delle tue candidature e chatta con le aziende in tempo reale", noindex: true });
 
   useEffect(() => {
-    setApplications(loadApplications());
-    setLoading(false);
-  }, []);
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setApiError(null);
+      if (!isSignedIn) {
+        setApplications(loadApplications());
+        setLoading(false);
+        return;
+      }
+      try {
+        const token = await getToken();
+        const res = await fetch("/api/my-applications", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!cancelled) {
+          setApplications(Array.isArray(data) ? data : []);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setApiError(e instanceof Error ? e.message : "Could not load applications");
+          setApplications([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [isSignedIn, getToken]);
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-muted/10">
@@ -59,7 +94,17 @@ export default function MyApplicationsPage() {
           </Badge>
         </div>
 
-        {applications.length === 0 ? (
+        {apiError && (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Could not load applications from server: {apiError}
+          </div>
+        )}
+
+        {loading ? (
+          <Card className="p-12 text-center bg-background shadow-sm border text-sm text-muted-foreground">
+            Loading applications...
+          </Card>
+        ) : applications.length === 0 ? (
           <Card className="p-12 text-center bg-background shadow-sm border">
             <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4">
               <Briefcase className="w-8 h-8" />

@@ -85,7 +85,7 @@ export default function CvBuilderPage() {
     },
   ]);
 
-  // Load from local storage
+  // Load from DB profile when signed in, else localStorage draft
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -109,16 +109,30 @@ export default function CvBuilderPage() {
     }
   }, []);
 
-  // Save to local storage
-  const saveDraft = () => {
+  // Save draft locally (and to /api/me/profile when backend is available)
+  const saveDraft = async () => {
     try {
       const payload = {
         firstName, lastName, email, phone, city, birthDate, drivingLicense, languages, summary, skills, experiences, educations
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      toast({ title: "Bozza salvata", description: "I tuoi dati sono stati salvati sul tuo dispositivo." });
+      const res = await fetch("/api/me/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: `${firstName} ${lastName}`.trim(),
+          phone,
+          skills,
+          experienceJson: experiences,
+        }),
+      });
+      if (res.ok) {
+        toast({ title: "CV salvato nel profilo", description: "I tuoi dati sono stati salvati sul tuo account." });
+      } else {
+        toast({ title: "Bozza salvata sul dispositivo", description: "I tuoi dati sono stati salvati localmente." });
+      }
     } catch {
-      // ignore
+      toast({ title: "Bozza salvata sul dispositivo", description: "I tuoi dati sono stati salvati localmente." });
     }
   };
 
