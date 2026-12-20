@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useAuth } from "@clerk/react";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { isJobSaved, toggleSaveJob } from "@/lib/saved-jobs";
 import { useToast } from "@/hooks/use-toast";
@@ -25,6 +26,7 @@ interface BookmarkButtonProps {
 
 export function BookmarkButton({ job, variant = "icon", className = "" }: BookmarkButtonProps) {
   const [saved, setSaved] = useState(false);
+  const { isSignedIn, getToken } = useAuth();
   const { toast } = useToast();
   const { lang } = useLang();
 
@@ -45,12 +47,25 @@ export function BookmarkButton({ job, variant = "icon", className = "" }: Bookma
 
   if (!job || !job.id) return null;
 
-  function handleToggle(e: React.MouseEvent) {
+  async function handleToggle(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
 
     const isNowSaved = toggleSaveJob(job);
     setSaved(isNowSaved);
+
+    const numericId = Number(job.id);
+    if (isSignedIn && !job.isExternal && Number.isFinite(numericId) && numericId > 0) {
+      try {
+        const token = await getToken();
+        await fetch(`/api/saved-jobs/${numericId}`, {
+          method: isNowSaved ? "POST" : "DELETE",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+      } catch {
+        // Keep honest client state; server sync retries on next toggle
+      }
+    }
 
     if (isNowSaved) {
       toast({
