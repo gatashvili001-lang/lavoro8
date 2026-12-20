@@ -163,6 +163,15 @@ export default function JobsPage() {
   const [alertSent, setAlertSent] = useState(false);
   const createJobAlert = useCreateJobAlert();
 
+  // Advanced URL-synced filters matching GET /api/jobs
+  const initialParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+  const [salaryMax, setSalaryMax] = useState(initialParams.get("salaryMax") ?? "");
+  const [experienceLevel, setExperienceLevel] = useState(initialParams.get("experienceLevel") ?? "");
+  const [workMode, setWorkMode] = useState(initialParams.get("workMode") ?? "");
+  const [accommodationProvided, setAccommodationProvided] = useState(initialParams.get("accommodationProvided") === "true");
+  const [openToForeignWorkers, setOpenToForeignWorkers] = useState(initialParams.get("openToForeignWorkers") === "true");
+  const [page, setPage] = useState(Math.max(1, Number(initialParams.get("page")) || 1));
+
   const search = useDebounce(searchInput, 400);
   const city = useDebounce(cityInput, 400);
 
@@ -187,10 +196,17 @@ export default function JobsPage() {
     if (category && category !== "Tutte") params.set("category", category);
     if (country && country !== "ALL") params.set("country", country);
     if (minSalary && minSalary !== "0") params.set("minSalary", minSalary);
+    if (salaryMax) params.set("salaryMax", salaryMax);
     if (contractType && contractType !== "ALL") params.set("contractType", contractType);
+    if (experienceLevel) params.set("experienceLevel", experienceLevel);
+    if (workMode) params.set("workMode", workMode);
+    if (accommodationProvided) params.set("accommodationProvided", "true");
+    if (openToForeignWorkers) params.set("openToForeignWorkers", "true");
+    if (sort && sort !== "recent") params.set("sort", sort);
+    if (page > 1) params.set("page", String(page));
     selfWrittenQs.current = params.toString();
     window.history.replaceState(null, "", `${BASE_URL}/jobs${params.toString() ? `?${params.toString()}` : ""}`);
-  }, [search, city, category, country, minSalary, contractType]);
+  }, [search, city, category, country, minSalary, salaryMax, contractType, experienceLevel, workMode, accommodationProvided, openToForeignWorkers, sort, page]);
 
   const localJobsRaw = useLiveJobs();
   const localLoading = false;
