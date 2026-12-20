@@ -14,18 +14,42 @@ function hasAdConsent(): boolean {
   }
 }
 
+type AdsenseWindow = Window & {
+  adsbygoogle?: { pauseAdRequests?: number } & unknown[];
+};
+
 /**
  * Dynamically loads Google AdSense only on public ad-allowed routes
  * AND only after the user has explicitly accepted cookies.
+ * Pauses ad requests immediately on SPA navigation to private/auth routes,
+ * and reacts in the same tab via the "lavoro8:consent-changed" event.
  */
 export function AdSenseLoader() {
   const [location] = useLocation();
 
   useEffect(() => {
-    const loadIfAllowed = () => {
-      if (!isAdAllowedRoute(location)) return;
-      if (!hasAdConsent()) return;
-      if (!ADSENSE_CLIENT || !ADSENSE_CLIENT.startsWith("ca-pub-") || ADSENSE_CLIENT.includes("XXXX")) return;
+    const syncAdSenseState = () => {
+      const w = window as AdsenseWindow;
+      const allowed = isAdAllowedRoute(location) && hasAdConsent();
+
+      if (!allowed) {
+        if (w.adsbygoogle) {
+          w.adsbygoogle.pauseAdRequests = 1;
+        }
+        return;
+      }
+
+      if (w.adsbygoogle) {
+        w.adsbygoogle.pauseAdRequests = 0;
+      }
+
+      if (
+        !ADSENSE_CLIENT ||
+        !ADSENSE_CLIENT.startsWith("ca-pub-") ||
+        ADSENSE_CLIENT.includes("XXXX")
+      ) {
+        return;
+      }
       if (document.getElementById(ADSENSE_SCRIPT_ID)) return;
 
       const script = document.createElement("script");
@@ -36,9 +60,13 @@ export function AdSenseLoader() {
       document.head.appendChild(script);
     };
 
-    loadIfAllowed();
-    window.addEventListener("storage", loadIfAllowed);
-    return () => window.removeEventListener("storage", loadIfAllowed);
+    syncAdSenseState();
+    window.addEventListener("storage", syncAdSenseState);
+    window.addEventListener("lavoro8:consent-changed", syncAdSenseState);
+    return () => {
+      window.removeEventListener("storage", syncAdSenseState);
+      window.removeEventListener("lavoro8:consent-changed", syncAdSenseState);
+    };
   }, [location]);
 
   return null;

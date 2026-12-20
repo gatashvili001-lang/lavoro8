@@ -35,12 +35,14 @@ export function CookieBanner() {
   function accept() {
     localStorage.setItem("cookie-consent", "accepted");
     updateGoogleConsent(true);
+    window.dispatchEvent(new CustomEvent("lavoro8:consent-changed"));
     setVisible(false);
   }
 
   function reject() {
     localStorage.setItem("cookie-consent", "rejected");
     updateGoogleConsent(false);
+    window.dispatchEvent(new CustomEvent("lavoro8:consent-changed"));
     setVisible(false);
   }
 
