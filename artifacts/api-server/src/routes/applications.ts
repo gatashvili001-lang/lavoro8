@@ -6,6 +6,7 @@ import {
   requireAdmin,
   type AuthenticatedRequest,
 } from "../middlewares/auth";
+import { sendEmail, renderEmailLayout } from "../lib/email";
 
 const router = Router();
 
@@ -145,6 +146,22 @@ router.patch("/applications/:id/status", requireAuth, async (req: AuthenticatedR
     toStatus: status,
     actorUserId: req.authUserId!,
   });
+
+  // Non-blocking candidate notification email on status change (no CV attachments)
+  if (existing.email) {
+    const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
+    void sendEmail({
+      to: existing.email,
+      subject: `Application status updated: ${status}`,
+      html: renderEmailLayout({
+        locale: "en",
+        heading: "Your application status changed",
+        bodyText: `Hi ${existing.name || "Candidate"}, your application status has been updated to "${status}". View your full application timeline in your account.`,
+        ctaLabel: "View My Applications",
+        ctaUrl: `${appUrl}/my-applications`,
+      }),
+    }).catch(() => {});
+  }
 
   res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
 });

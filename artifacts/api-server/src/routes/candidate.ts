@@ -198,7 +198,7 @@ router.delete("/me", requireAuth, async (req: AuthenticatedRequest, res) => {
     .where(eq(userProfilesTable.userId, userId));
 
   const userApps = await db
-    .select({ cvUrl: applicationsTable.cvUrl })
+    .select({ cvUrl: applicationsTable.cvUrl, cvKey: applicationsTable.cvKey })
     .from(applicationsTable)
     .where(eq(applicationsTable.userId, userId));
 
@@ -211,6 +211,7 @@ router.delete("/me", requireAuth, async (req: AuthenticatedRequest, res) => {
   const objectKeys = new Set<string>();
   if (profile?.defaultCvKey) objectKeys.add(profile.defaultCvKey);
   for (const app of userApps) {
+    if (app.cvKey) objectKeys.add(app.cvKey);
     if (app.cvUrl && app.cvUrl.startsWith("cvs/")) objectKeys.add(app.cvUrl);
   }
   for (const comp of ownedCompanies) {
