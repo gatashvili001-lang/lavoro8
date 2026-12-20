@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, applicationsTable, applicationMessagesTable, jobsTable } from "@workspace/db";
+import { db, applicationsTable, applicationMessagesTable, applicationEventsTable, jobsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import {
   requireAuth,
@@ -111,14 +111,26 @@ router.post("/applications/:id/messages", requireAuth, async (req: Authenticated
   res.status(201).json({ ...msg, createdAt: msg.createdAt.toISOString() });
 });
 
-router.patch("/applications/:id/status", requireAdmin, async (req, res) => {
+router.patch("/applications/:id/status", requireAuth, async (req: AuthenticatedRequest, res) => {
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
 
   const { status } = req.body;
-  const allowed = ["pending", "viewed", "replied", "accepted", "rejected"];
+  const allowed = ["sent", "pending", "viewed", "interview", "replied", "accepted", "rejected"];
   if (!allowed.includes(status)) {
     res.status(400).json({ error: "Status non valido" }); return;
+  }
+
+  const [existing] = await db.select().from(applicationsTable).where(eq(applicationsTable.id, id));
+  if (!existing) { res.status(404).json({ error: "Non trovato" }); return; }
+
+  let isAuthorized = req.userRole === "admin";
+  if (!isAuthorized && req.userRole === "employer") {
+    const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, existing.jobId));
+    isAuthorized = Boolean(job?.userId) && job!.userId === req.authUserId;
+  }
+  if (!isAuthorized) {
+    res.status(403).json({ error: "Non autorizzato" }); return;
   }
 
   const [updated] = await db
@@ -127,7 +139,12 @@ router.patch("/applications/:id/status", requireAdmin, async (req, res) => {
     .where(eq(applicationsTable.id, id))
     .returning();
 
-  if (!updated) { res.status(404).json({ error: "Non trovato" }); return; }
+  await db.insert(applicationEventsTable).values({
+    applicationId: id,
+    fromStatus: existing.status,
+    toStatus: status,
+    actorUserId: req.authUserId!,
+  });
 
   res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
 });

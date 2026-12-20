@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, jobsTable, applicationsTable, jobAlertsTable } from "@workspace/db";
+import { db, jobsTable, applicationsTable, applicationEventsTable, jobAlertsTable } from "@workspace/db";
 import { eq, ilike, and, or, sql } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import {
@@ -133,7 +133,65 @@ router.get("/jobs/:id", async (req, res) => {
   const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, parsed.data.id));
   if (!job) return res.status(404).json({ error: "Annuncio non trovato" });
 
+  if (job.status !== "active") {
+    const auth = getAuth(req);
+    const isOwner = Boolean(auth?.userId) && Boolean(job.userId) && job.userId === auth!.userId;
+    if (!isOwner) {
+      return res.status(404).json({ error: "Annuncio non trovato" });
+    }
+  }
+
   res.json({ ...job, createdAt: job.createdAt.toISOString() });
+});
+
+router.patch("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: "ID non valido" });
+
+  const [existing] = await db.select().from(jobsTable).where(eq(jobsTable.id, id));
+  if (!existing) return res.status(404).json({ error: "Annuncio non trovato" });
+
+  const isOwner = Boolean(existing.userId) && existing.userId === req.authUserId;
+  const isAdmin = req.userRole === "admin";
+  if (!isOwner && !isAdmin) {
+    return res.status(403).json({ error: "Non autorizzato a modificare questo annuncio" });
+  }
+
+  // Non-admins cannot unflag or restore removed listings
+  if (!isAdmin && (existing.status === "flagged" || existing.status === "removed")) {
+    return res.status(403).json({ error: "Annuncio soggetto a moderazione" });
+  }
+
+  const allowedStatuses = isAdmin
+    ? ["active", "paused", "expired", "flagged", "removed"]
+    : ["active", "paused", "expired"];
+
+  const patch: Record<string, unknown> = {};
+  if (typeof req.body?.title === "string" && req.body.title.trim()) patch.title = req.body.title.trim();
+  if (typeof req.body?.city === "string" && req.body.city.trim()) patch.city = req.body.city.trim();
+  if (typeof req.body?.country === "string" && req.body.country.trim()) patch.country = req.body.country.trim();
+  if (typeof req.body?.category === "string" && req.body.category.trim()) patch.category = req.body.category.trim();
+  if (typeof req.body?.description === "string" && req.body.description.trim()) patch.description = req.body.description.trim();
+  if (typeof req.body?.company === "string") patch.company = req.body.company.trim();
+  if (typeof req.body?.contractType === "string") patch.contractType = req.body.contractType.trim();
+  if (typeof req.body?.salaryMin === "number") patch.salaryMin = req.body.salaryMin;
+  if (typeof req.body?.salaryMax === "number") patch.salaryMax = req.body.salaryMax;
+  if (typeof req.body?.status === "string" && allowedStatuses.includes(req.body.status)) {
+    patch.status = req.body.status;
+    patch.isActive = req.body.status === "active";
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return res.status(400).json({ error: "Nessun campo valido da aggiornare" });
+  }
+
+  const [updated] = await db
+    .update(jobsTable)
+    .set(patch)
+    .where(eq(jobsTable.id, id))
+    .returning();
+
+  res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
 });
 
 router.delete("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -160,16 +218,44 @@ router.post("/jobs/:id/apply", async (req, res) => {
   if (!bodyParsed.success) return res.status(400).json({ error: "Dati non validi" });
 
   const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, paramsParsed.data.id));
-  if (!job) return res.status(404).json({ error: "Annuncio non trovato" });
+  if (!job || job.status !== "active") {
+    return res.status(404).json({ error: "Annuncio non trovato o non attivo" });
+  }
 
   const auth = getAuth(req);
   const userId = auth?.userId ?? null;
+
+  // Prevent duplicate applications from the same authenticated candidate
+  if (userId) {
+    const [dup] = await db
+      .select({ id: applicationsTable.id })
+      .from(applicationsTable)
+      .where(and(eq(applicationsTable.jobId, paramsParsed.data.id), eq(applicationsTable.userId, userId)))
+      .limit(1);
+    if (dup) {
+      return res.status(409).json({ error: "Hai già inviato una candidatura per questo annuncio" });
+    }
+  }
+
   const cvUrl = typeof req.body.cvUrl === "string" ? req.body.cvUrl : null;
 
   const [application] = await db
     .insert(applicationsTable)
-    .values({ jobId: paramsParsed.data.id, userId, cvUrl, ...bodyParsed.data })
+    .values({
+      jobId: paramsParsed.data.id,
+      userId,
+      cvUrl,
+      status: "sent",
+      ...bodyParsed.data,
+    })
     .returning();
+
+  await db.insert(applicationEventsTable).values({
+    applicationId: application.id,
+    fromStatus: null,
+    toStatus: "sent",
+    actorUserId: userId,
+  });
 
   res.status(201).json({ ...application, createdAt: application.createdAt.toISOString() });
 });

@@ -1,17 +1,12 @@
 import { Router } from "express";
 import { db, jobsTable, applicationsTable, applicationMessagesTable } from "@workspace/db";
 import { eq, sql, and } from "drizzle-orm";
-import { getAuth } from "@clerk/express";
+import { requireEmployer, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router = Router();
 
-router.get("/recruiter/jobs", async (req, res) => {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
-    res.status(401).json({ error: "Accesso negato. Effettua il login." });
-    return;
-  }
+router.get("/recruiter/jobs", requireEmployer, async (req: AuthenticatedRequest, res) => {
+  const userId = req.authUserId!;
 
   const jobs = await db
     .select({
@@ -37,13 +32,8 @@ router.get("/recruiter/jobs", async (req, res) => {
   res.json(jobs.map(j => ({ ...j, createdAt: j.createdAt?.toISOString() ?? null })));
 });
 
-router.get("/recruiter/jobs/:jobId/applications", async (req, res) => {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
-    res.status(401).json({ error: "Accesso negato." });
-    return;
-  }
+router.get("/recruiter/jobs/:jobId/applications", requireEmployer, async (req: AuthenticatedRequest, res) => {
+  const userId = req.authUserId!;
 
   const jobId = Number(req.params.jobId);
   if (!jobId) {
@@ -75,10 +65,8 @@ router.get("/recruiter/jobs/:jobId/applications", async (req, res) => {
   res.json(applications.map(a => ({ ...a, createdAt: a.createdAt.toISOString() })));
 });
 
-router.get("/recruiter/applications/:id/messages", async (req, res) => {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) { res.status(401).json({ error: "Accesso negato." }); return; }
+router.get("/recruiter/applications/:id/messages", requireEmployer, async (req: AuthenticatedRequest, res) => {
+  const userId = req.authUserId!;
 
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
@@ -107,10 +95,8 @@ router.get("/recruiter/applications/:id/messages", async (req, res) => {
   });
 });
 
-router.post("/recruiter/applications/:id/messages", async (req, res) => {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) { res.status(401).json({ error: "Accesso negato." }); return; }
+router.post("/recruiter/applications/:id/messages", requireEmployer, async (req: AuthenticatedRequest, res) => {
+  const userId = req.authUserId!;
 
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
