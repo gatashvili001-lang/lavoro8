@@ -102,6 +102,7 @@ export const applicationsTable = pgTable("applications", {
   phone: text("phone"),
   message: text("message"),
   cvUrl: text("cv_url"),
+  cvKey: text("cv_key"),
   status: text("status").default("pending").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -206,6 +207,7 @@ export const jobAlertsTable = pgTable("job_alerts", {
   accommodationProvided: boolean("accommodation_provided"),
   openToForeignWorkers: boolean("open_to_foreign_workers"),
   active: boolean("active").default(true).notNull(),
+  lastSentAt: timestamp("last_sent_at"),
 });
 
 export const insertJobAlertSchema = createInsertSchema(jobAlertsTable).omit({ id: true, createdAt: true });

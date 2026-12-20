@@ -17,6 +17,7 @@ import meRouter from "./me";
 import cvRouter from "./cv";
 import candidateRouter from "./candidate";
 import employerRouter from "./employer";
+import alertsRouter from "./alerts";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(meRouter);
 router.use(cvRouter);
 router.use(candidateRouter);
 router.use(employerRouter);
+router.use(alertsRouter);
 
 export default router;

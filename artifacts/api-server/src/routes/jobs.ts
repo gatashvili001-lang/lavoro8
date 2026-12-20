@@ -18,6 +18,8 @@ import {
   requireEmployer,
   type AuthenticatedRequest,
 } from "../middlewares/auth";
+import { generateUnsubscribeToken } from "./alerts";
+import { sendEmail, renderEmailLayout, getEmailCopy } from "../lib/email";
 
 const router = Router();
 
@@ -61,7 +63,10 @@ router.get("/jobs", async (req, res) => {
   const parsed = ListJobsQueryParams.safeParse(req.query);
   const filters = parsed.success ? parsed.data : {};
 
-  const conditions = [eq(jobsTable.status, "active")];
+  const conditions = [
+    eq(jobsTable.status, "active"),
+    or(sql`${jobsTable.expiresAt} IS NULL`, sql`${jobsTable.expiresAt} > NOW()`)!,
+  ];
   if (filters.city) {
     const variants = expandCitySynonyms(filters.city);
     const cityConds = variants.map(v => ilike(jobsTable.city, `%${v}%`));
@@ -70,14 +75,69 @@ router.get("/jobs", async (req, res) => {
   if (filters.category) conditions.push(eq(jobsTable.category, filters.category));
   if (filters.country) conditions.push(eq(jobsTable.country, filters.country));
   if (filters.search) {
-    conditions.push(ilike(jobsTable.title, `%${filters.search}%`));
+    conditions.push(
+      or(
+        ilike(jobsTable.title, `%${filters.search}%`),
+        ilike(jobsTable.description, `%${filters.search}%`),
+      )!,
+    );
+  }
+  if (typeof req.query.workMode === "string" && ["remote", "hybrid", "onsite"].includes(req.query.workMode)) {
+    conditions.push(eq(jobsTable.workMode, req.query.workMode));
+  }
+  if (typeof req.query.experienceLevel === "string" && req.query.experienceLevel.trim()) {
+    conditions.push(eq(jobsTable.experienceLevel, req.query.experienceLevel.trim()));
+  }
+  if (req.query.accommodationProvided === "true") {
+    conditions.push(eq(jobsTable.accommodationProvided, true));
+  }
+  if (req.query.openToForeignWorkers === "true") {
+    conditions.push(eq(jobsTable.openToForeignWorkers, true));
+  }
+  if (req.query.salaryMin) {
+    const minSal = Number(req.query.salaryMin);
+    if (Number.isFinite(minSal) && minSal > 0) {
+      conditions.push(sql`${jobsTable.salaryMax} >= ${Math.floor(minSal)}`);
+    }
+  }
+
+  const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+  const orderSql = req.query.sort === "salary_desc"
+    ? sql`salary_max desc, created_at desc`
+    : sql`featured desc, created_at desc`;
+
+  const whereClause = and(...conditions);
+
+  if (hasPagination) {
+    const [countRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobsTable)
+      .where(whereClause);
+    const items = await db
+      .select()
+      .from(jobsTable)
+      .where(whereClause)
+      .orderBy(orderSql)
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    res.json({
+      items: items.map(j => ({ ...j, createdAt: j.createdAt.toISOString() })),
+      total: countRow.count,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(countRow.count / limit)),
+    });
+    return;
   }
 
   const jobs = await db
     .select()
     .from(jobsTable)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(sql`featured desc, created_at desc`);
+    .where(whereClause)
+    .orderBy(orderSql);
 
   res.json(jobs.map(j => ({ ...j, createdAt: j.createdAt.toISOString() })));
 });
@@ -122,7 +182,18 @@ router.post("/job-alerts", async (req, res) => {
     return res.status(400).json({ error: "Dati non validi" });
   }
 
-  const [alert] = await db.insert(jobAlertsTable).values(parsed.data).returning();
+  const [alert] = await db
+    .insert(jobAlertsTable)
+    .values({
+      ...parsed.data,
+      unsubscribeToken: generateUnsubscribeToken(),
+      locale: typeof req.body?.locale === "string" ? req.body.locale.slice(0, 10) : "it",
+      workMode: typeof req.body?.workMode === "string" ? req.body.workMode.slice(0, 20) : null,
+      accommodationProvided: typeof req.body?.accommodationProvided === "boolean" ? req.body.accommodationProvided : null,
+      openToForeignWorkers: typeof req.body?.openToForeignWorkers === "boolean" ? req.body.openToForeignWorkers : null,
+      active: true,
+    })
+    .returning();
   res.status(201).json({ ...alert, createdAt: alert.createdAt.toISOString() });
 });
 
@@ -255,6 +326,21 @@ router.post("/jobs/:id/apply", async (req, res) => {
     fromStatus: null,
     toStatus: "sent",
     actorUserId: userId,
+  });
+
+  // Non-blocking transactional confirmation email (does not fail the request if email isn't configured)
+  const copy = getEmailCopy(typeof req.body?.locale === "string" ? req.body.locale : "en");
+  const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
+  void sendEmail({
+    to: bodyParsed.data.email,
+    subject: copy.appSubmittedSubject(job.title),
+    html: renderEmailLayout({
+      locale: typeof req.body?.locale === "string" ? req.body.locale : "en",
+      heading: copy.appSubmittedHeading,
+      bodyText: copy.appSubmittedBody(bodyParsed.data.name, job.title),
+      ctaLabel: copy.ctaDashboard,
+      ctaUrl: `${appUrl}/my-applications`,
+    }),
   });
 
   res.status(201).json({ ...application, createdAt: application.createdAt.toISOString() });

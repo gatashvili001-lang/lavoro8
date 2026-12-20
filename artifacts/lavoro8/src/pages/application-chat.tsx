@@ -1,247 +1,219 @@
-import { useState, useRef, useEffect } from "react";
-import { useRoute, useLocation } from "wouter";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useRoute, useLocation, Link } from "wouter";
 import { NavBar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 import { useSeo } from "@/lib/use-seo";
 import { useAuth } from "@clerk/react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Send, Paperclip, Clock, Eye, MessageCircle, CheckCircle2, XCircle, Loader2, Building2, User } from "lucide-react";
-import { format, formatDistanceToNow } from "date-fns";
+import {
+  ArrowLeft,
+  Send,
+  Clock,
+  Eye,
+  MessageCircle,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  Building2,
+  User,
+  AlertCircle,
+  RefreshCw,
+  LogIn,
+} from "lucide-react";
+import { format } from "date-fns";
 
-type AppStatus = "pending" | "viewed" | "replied" | "accepted" | "rejected";
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+
+type AppStatus = "sent" | "pending" | "viewed" | "interview" | "replied" | "accepted" | "rejected";
 
 interface ChatMessage {
-  id: string;
-  senderType: "applicant" | "company";
+  id: number | string;
+  senderType: "applicant" | "admin" | "company";
   text: string;
   createdAt: string;
 }
 
 const STATUS_CONFIG: Record<AppStatus, { label: string; icon: typeof Clock; color: string }> = {
-  pending:  { label: "Inviata — in attesa",      icon: Clock,         color: "bg-yellow-100 text-yellow-800 border-yellow-200" },
-  viewed:   { label: "Visualizzata dall'azienda", icon: Eye,           color: "bg-blue-100 text-blue-800 border-blue-200" },
-  replied:  { label: "L'azienda ha risposto",     icon: MessageCircle, color: "bg-purple-100 text-purple-800 border-purple-200" },
-  accepted: { label: "Candidatura accettata!",    icon: CheckCircle2,  color: "bg-green-100 text-green-800 border-green-200" },
-  rejected: { label: "Non selezionato",           icon: XCircle,       color: "bg-red-100 text-red-700 border-red-200" },
+  sent:      { label: "Sent",              icon: Clock,         color: "bg-yellow-100 text-yellow-800 border-yellow-200" },
+  pending:   { label: "Pending",           icon: Clock,         color: "bg-yellow-100 text-yellow-800 border-yellow-200" },
+  viewed:    { label: "Viewed by employer", icon: Eye,          color: "bg-blue-100 text-blue-800 border-blue-200" },
+  interview: { label: "Interview",         icon: MessageCircle, color: "bg-indigo-100 text-indigo-800 border-indigo-200" },
+  replied:   { label: "Employer replied",  icon: MessageCircle, color: "bg-purple-100 text-purple-800 border-purple-200" },
+  accepted:  { label: "Accepted",          icon: CheckCircle2,  color: "bg-green-100 text-green-800 border-green-200" },
+  rejected:  { label: "Not selected",      icon: XCircle,       color: "bg-red-100 text-red-700 border-red-200" },
 };
-
-const TIMELINE: { status: AppStatus; label: string }[] = [
-  { status: "pending",  label: "Inviata" },
-  { status: "viewed",   label: "Vista" },
-  { status: "replied",  label: "Risposta" },
-  { status: "accepted", label: "Accettata" },
-];
-
-function statusOrder(s: AppStatus): number {
-  return ({ pending: 0, viewed: 1, replied: 2, accepted: 3, rejected: 3 })[s] ?? 0;
-}
-
-// ─── Local Storage Chat Store ──────────────────────────────────────────────
-function getChatKey(appId: string | number) {
-  return `lavoro8_chat_${appId}`;
-}
-function loadMessages(appId: string | number): ChatMessage[] {
-  try {
-    const raw = localStorage.getItem(getChatKey(appId));
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
-}
-function saveMessages(appId: string | number, msgs: ChatMessage[]) {
-  try { localStorage.setItem(getChatKey(appId), JSON.stringify(msgs)); } catch {}
-}
-
-function getStatusKey(appId: string | number) {
-  return `lavoro8_status_${appId}`;
-}
-function loadStatus(appId: string | number): AppStatus {
-  return (localStorage.getItem(getStatusKey(appId)) as AppStatus) || "pending";
-}
-function saveStatus(appId: string | number, status: AppStatus) {
-  localStorage.setItem(getStatusKey(appId), status);
-}
-
-// ─── Simulated company auto-replies ──────────────────────────────────────────
-const COMPANY_REPLIES = [
-  "Grazie per il tuo messaggio! Abbiamo ricevuto la tua candidatura e la stiamo valutando con attenzione.",
-  "Buongiorno! La tua candidatura è stata presa in esame dal nostro team HR. Ti risponderemo al più presto.",
-  "Ottimo profilo! Vorremmo fissare un colloquio conoscitivo. Sei disponibile la prossima settimana?",
-  "Grazie per il tuo interesse. Abbiamo esaminato il tuo CV e siamo interessati a procedere. Quando saresti disponibile per un colloquio?",
-  "Messaggio ricevuto. Il responsabile HR ti contatterà entro 48 ore all'email indicata nella candidatura.",
-];
 
 export default function ApplicationChatPage() {
   const [, params] = useRoute("/my-applications/:id");
   const [, navigate] = useLocation();
-  const appId = params?.id || "demo";
-  const { isLoaded } = useAuth();
+  const appId = params?.id ?? "";
+  const { isLoaded, isSignedIn, getToken } = useAuth();
 
-  useSeo({ title: "Chat candidatura | Lavoro8", description: "Comunicazione con l'azienda", noindex: true });
+  useSeo({ title: "Application Chat — lavoro8.com", description: "Direct messages with the employer", noindex: true });
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(appId));
-  const [status, setStatus] = useState<AppStatus>(() => loadStatus(appId));
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [status, setStatus] = useState<AppStatus>("pending");
   const [text, setText] = useState("");
-  const [isCompanyTyping, setIsCompanyTyping] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const replyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadThread = useCallback(async () => {
+    if (!appId || !isSignedIn) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${API_BASE}/api/applications/${encodeURIComponent(appId)}/messages`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const ct = res.headers.get("content-type") ?? "";
+      const data = ct.includes("application/json") ? await res.json() : null;
+      if (!res.ok) {
+        throw new Error(data?.error || `Could not load messages (${res.status})`);
+      }
+      setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      if (data?.application?.status) {
+        setStatus(data.application.status as AppStatus);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Messages service is currently unavailable.");
+    } finally {
+      setLoading(false);
+    }
+  }, [appId, isSignedIn, getToken]);
 
   useEffect(() => {
-    return () => {
-      if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current);
-    };
-  }, []);
+    if (isLoaded) void loadThread();
+  }, [isLoaded, loadThread]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, isCompanyTyping]);
+  }, [messages.length]);
 
-  function sendMessage() {
-    const t = text.trim();
-    if (!t) return;
-
-    const newMsg: ChatMessage = {
-      id: Date.now().toString(),
-      senderType: "applicant",
-      text: t,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...messages, newMsg];
-    setMessages(updated);
-    saveMessages(appId, updated);
-    setText("");
-
-    // Mark as viewed if still pending
-    if (status === "pending") {
-      setStatus("viewed");
-      saveStatus(appId, "viewed");
-    }
-
-    // Simulate company reply after 2-4 seconds
-    setIsCompanyTyping(true);
-    if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current);
-    replyTimeoutRef.current = setTimeout(() => {
-      const reply: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        senderType: "company",
-        text: COMPANY_REPLIES[Math.floor(Math.random() * COMPANY_REPLIES.length)],
-        createdAt: new Date().toISOString(),
-      };
-      setMessages(prev => {
-        const withReply = [...prev, reply];
-        saveMessages(appId, withReply);
-        return withReply;
+  async function sendMessage() {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${API_BASE}/api/applications/${encodeURIComponent(appId)}/messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ text: trimmed }),
       });
-      setIsCompanyTyping(false);
-      setStatus("replied");
-      saveStatus(appId, "replied");
-    }, 2000 + Math.random() * 2000);
+      const ct = res.headers.get("content-type") ?? "";
+      const data = ct.includes("application/json") ? await res.json() : null;
+      if (!res.ok) {
+        throw new Error(data?.error || `Failed to send message (${res.status})`);
+      }
+      if (data) setMessages((prev) => [...prev, data]);
+      setText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send message.");
+    } finally {
+      setSending(false);
+    }
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || loading) {
     return (
       <div className="min-h-[100dvh] flex flex-col bg-background">
         <NavBar />
         <div className="flex-1 flex items-center justify-center">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="min-h-[100dvh] flex flex-col bg-background">
+        <NavBar />
+        <main className="flex-1 flex items-center justify-center px-4">
+          <Card className="p-8 max-w-sm w-full text-center space-y-4">
+            <h1 className="text-xl font-bold font-display">Sign in required</h1>
+            <p className="text-sm text-muted-foreground">Please sign in to view your application messages.</p>
+            <Button asChild className="w-full gap-2">
+              <Link href="/sign-in"><LogIn className="w-4 h-4" /> Sign In</Link>
+            </Button>
+          </Card>
+        </main>
+        <Footer />
       </div>
     );
   }
 
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.pending;
   const StatusIcon = cfg.icon;
-  const currentOrder = statusOrder(status);
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background">
       <NavBar />
-      <main className="flex-1 max-w-2xl mx-auto w-full flex flex-col px-4 py-4 gap-4">
-
-        <div className="flex items-center gap-2">
+      <main className="flex-1 max-w-2xl mx-auto w-full flex flex-col px-4 py-6 gap-4">
+        <div className="flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={() => navigate("/my-applications")} className="gap-1 -ml-1">
-            <ArrowLeft className="w-4 h-4" /> Le mie candidature
+            <ArrowLeft className="w-4 h-4" /> My Applications
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void loadThread()} className="gap-1.5">
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </Button>
         </div>
 
-        {/* Application Status Card */}
-        <Card className="p-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+        <Card className="p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
               <Building2 className="w-5 h-5 text-primary" />
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold">Chat con l'azienda</p>
-              <p className="text-sm text-muted-foreground">Candidatura #{appId}</p>
-              <div className="mt-2">
-                <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${cfg.color}`}>
-                  <StatusIcon className="w-3.5 h-3.5" />
-                  {cfg.label}
-                </span>
-              </div>
+            <div>
+              <p className="font-semibold">Application #{appId}</p>
+              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full border mt-1 ${cfg.color}`}>
+                <StatusIcon className="w-3.5 h-3.5" /> {cfg.label}
+              </span>
             </div>
           </div>
-
-          {/* Timeline */}
-          {status !== "rejected" && (
-            <div className="mt-4 flex items-center gap-1">
-              {TIMELINE.map((step, i) => {
-                const done = currentOrder >= i;
-                const active = currentOrder === i;
-                return (
-                  <div key={step.status} className="flex items-center flex-1">
-                    <div className="flex flex-col items-center flex-1">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all ${
-                        done ? "bg-primary border-primary text-white" : "bg-background border-muted-foreground/30 text-muted-foreground"
-                      } ${active ? "ring-2 ring-primary/30" : ""}`}>
-                        {i + 1}
-                      </div>
-                      <span className={`text-[10px] mt-1 font-medium ${done ? "text-primary" : "text-muted-foreground"}`}>{step.label}</span>
-                    </div>
-                    {i < TIMELINE.length - 1 && (
-                      <div className={`h-0.5 flex-1 mx-1 mb-4 rounded transition-all ${currentOrder > i ? "bg-primary" : "bg-muted"}`} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </Card>
 
-        {/* Chat Messages */}
-        <div className="flex-1 flex flex-col gap-2 min-h-[250px] max-h-[420px] overflow-y-auto rounded-xl border bg-muted/30 p-3">
+        {error && (
+          <div className="flex items-start gap-2 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex-1 flex flex-col gap-2 min-h-[260px] max-h-[440px] overflow-y-auto rounded-xl border bg-muted/30 p-3">
           {messages.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-8 gap-2">
               <MessageCircle className="w-10 h-10 text-muted-foreground/30" />
-              <p className="text-sm text-muted-foreground font-medium">Nessun messaggio ancora.</p>
-              <p className="text-xs text-muted-foreground">Scrivi all'azienda per avere aggiornamenti sulla tua candidatura.</p>
+              <p className="text-sm text-muted-foreground font-medium">No messages yet.</p>
+              <p className="text-xs text-muted-foreground">Write a message to the employer below.</p>
             </div>
           ) : (
-            messages.map(msg => {
+            messages.map((msg) => {
               const isApplicant = msg.senderType === "applicant";
+              const d = new Date(msg.createdAt);
               return (
                 <div key={msg.id} className={`flex ${isApplicant ? "justify-end" : "justify-start"}`}>
                   <div className={`flex items-end gap-1.5 max-w-[80%] ${isApplicant ? "flex-row-reverse" : ""}`}>
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${isApplicant ? "bg-primary" : "bg-muted-foreground/20"}`}>
-                      {isApplicant
-                        ? <User className="w-3.5 h-3.5 text-primary-foreground" />
-                        : <Building2 className="w-3.5 h-3.5 text-foreground/60" />
-                      }
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${isApplicant ? "bg-primary" : "bg-muted-foreground/20"}`}>
+                      {isApplicant ? <User className="w-3.5 h-3.5 text-primary-foreground" /> : <Building2 className="w-3.5 h-3.5 text-foreground/60" />}
                     </div>
-                    <div className={`rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
-                      isApplicant
-                        ? "bg-primary text-primary-foreground rounded-br-sm"
-                        : "bg-white border text-foreground rounded-bl-sm"
-                    }`}>
-                      {!isApplicant && (
-                        <p className="text-[10px] font-semibold mb-1 text-primary/70 uppercase tracking-wide">Azienda</p>
-                      )}
+                    <div className={`rounded-2xl px-4 py-2.5 text-sm shadow-sm ${isApplicant ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-white border text-foreground rounded-bl-sm"}`}>
                       <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
                       <p className={`text-[10px] mt-1 ${isApplicant ? "text-primary-foreground/60 text-right" : "text-muted-foreground"}`}>
-                        {(() => {
-                          const d = new Date(msg.createdAt);
-                          return isNaN(d.getTime()) ? "" : format(d, "HH:mm");
-                        })()}
+                        {isNaN(d.getTime()) ? "" : format(d, "HH:mm")}
                       </p>
                     </div>
                   </div>
@@ -249,56 +221,28 @@ export default function ApplicationChatPage() {
               );
             })
           )}
-
-          {/* Company typing indicator */}
-          {isCompanyTyping && (
-            <div className="flex justify-start">
-              <div className="flex items-end gap-1.5">
-                <div className="w-6 h-6 rounded-full bg-muted-foreground/20 flex items-center justify-center flex-shrink-0">
-                  <Building2 className="w-3.5 h-3.5 text-foreground/60" />
-                </div>
-                <div className="bg-white border rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm">
-                  <div className="flex items-center gap-1">
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "0ms" }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "150ms" }} />
-                    <div className="w-2 h-2 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "300ms" }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div ref={bottomRef} />
         </div>
 
-        {/* Message Input */}
         <Card className="p-3 space-y-2">
           <Textarea
-            placeholder="Scrivi un messaggio all'azienda..."
+            placeholder="Write a message to the employer..."
             value={text}
-            onChange={e => setText(e.target.value)}
+            onChange={(e) => setText(e.target.value)}
             className="resize-none min-h-[80px] text-sm border-0 bg-muted/50 focus-visible:ring-0"
-            onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendMessage(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendMessage();
+            }}
           />
           <div className="flex items-center justify-between">
-            <p className="text-[10px] text-muted-foreground">Ctrl+Enter per inviare</p>
-            <Button
-              onClick={sendMessage}
-              disabled={!text.trim() || isCompanyTyping}
-              className="gap-1.5"
-              size="sm"
-            >
-              {isCompanyTyping ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              Invia
+            <p className="text-[10px] text-muted-foreground">Ctrl+Enter to send</p>
+            <Button onClick={() => void sendMessage()} disabled={!text.trim() || sending} className="gap-1.5" size="sm">
+              {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Send
             </Button>
           </div>
         </Card>
-
-        {/* Info note */}
-        <p className="text-xs text-center text-muted-foreground">
-          💡 Le risposte dell'azienda arrivano entro 24-48 ore · aggiorna la pagina per vedere nuovi messaggi
-        </p>
       </main>
+      <Footer />
     </div>
   );
 }
