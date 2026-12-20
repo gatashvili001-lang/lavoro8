@@ -256,7 +256,7 @@ export default function JobDetailPage() {
     }
   }, [user, isLoaded, form]);
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!cvUrl) {
       setCvError(tr("cvRequiredError") || "Carica il tuo CV prima di inviare");
       return;
@@ -264,6 +264,28 @@ export default function JobDetailPage() {
     setCvError(null);
     setIsSubmitting(true);
     try {
+      const res = await fetch(`/api/jobs/${jobId}/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          email: values.email,
+          phone: values.phone ?? "",
+          message: values.message ?? "",
+          cvUrl: cvUrl ?? null,
+          cv_key: cvUrl && cvUrl.startsWith("cvs/") ? cvUrl : undefined,
+        }),
+      });
+      if (res.status === 409) {
+        setCvError("You have already applied to this job.");
+        toast({ title: "Already applied", description: "You have already applied to this job.", variant: "destructive" });
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast({ title: tr("error"), description: data?.error || tr("applicationError"), variant: "destructive" });
+        return;
+      }
       addApplication({
         jobId,
         name: values.name,
@@ -379,6 +401,24 @@ export default function JobDetailPage() {
             <div className="space-y-1.5">
               <label className="text-sm font-medium leading-none">{tr("cvLabel")} *</label>
               <CvUpload onUploaded={(path) => { setCvUrl(path); setCvError(null); }} onClear={() => setCvUrl(null)} />
+              {cvUrl && cvUrl.startsWith("cvs/") && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`);
+                      const data = await r.json().catch(() => ({}));
+                      if (r.ok && data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                      else setCvError(data?.error || "Could not preview CV");
+                    } catch {
+                      setCvError("Network error while previewing CV");
+                    }
+                  }}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Preview CV
+                </button>
+              )}
               {cvError && <p className="text-sm text-destructive">{cvError}</p>}
             </div>
             <Button type="submit" className="w-full h-11 text-base" disabled={isSubmitting}>
