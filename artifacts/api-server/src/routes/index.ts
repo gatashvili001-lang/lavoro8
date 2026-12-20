@@ -12,6 +12,8 @@ import applicationsRouter from "./applications";
 import onlineRouter from "./online";
 import seedBatch8Router from "./seed-batch8";
 import jobBotRouter from "./job-bot";
+import recruiterRouter from "./recruiter";
+import meRouter from "./me";
 
 const router: IRouter = Router();
 
@@ -28,5 +30,7 @@ router.use(stripeCheckoutRouter);
 router.use(onlineRouter);
 router.use(seedBatch8Router);
 router.use(jobBotRouter);
+router.use(recruiterRouter);
+router.use(meRouter);
 
 export default router;

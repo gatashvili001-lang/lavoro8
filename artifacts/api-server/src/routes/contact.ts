@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, contactMessagesTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { CreateContactMessageBody } from "@workspace/api-zod";
+import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -19,7 +20,7 @@ router.post("/contact", async (req, res) => {
   res.status(201).json({ ...contactMessage, createdAt: contactMessage.createdAt.toISOString() });
 });
 
-router.get("/admin/contact-messages", async (_req, res) => {
+router.get("/admin/contact-messages", requireAdmin, async (_req, res) => {
   const messages = await db
     .select()
     .from(contactMessagesTable)

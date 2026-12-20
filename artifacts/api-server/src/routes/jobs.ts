@@ -13,6 +13,11 @@ import {
 } from "@workspace/api-zod";
 import { pingIndexNow } from "../lib/indexnow";
 import { expandCitySynonyms } from "../lib/city-synonyms";
+import {
+  requireAuth,
+  requireEmployer,
+  type AuthenticatedRequest,
+} from "../middlewares/auth";
 
 const router = Router();
 
@@ -56,7 +61,7 @@ router.get("/jobs", async (req, res) => {
   const parsed = ListJobsQueryParams.safeParse(req.query);
   const filters = parsed.success ? parsed.data : {};
 
-  const conditions = [];
+  const conditions = [eq(jobsTable.status, "active")];
   if (filters.city) {
     const variants = expandCitySynonyms(filters.city);
     const cityConds = variants.map(v => ilike(jobsTable.city, `%${v}%`));
@@ -77,13 +82,21 @@ router.get("/jobs", async (req, res) => {
   res.json(jobs.map(j => ({ ...j, createdAt: j.createdAt.toISOString() })));
 });
 
-router.post("/jobs", async (req, res) => {
+router.post("/jobs", requireEmployer, async (req: AuthenticatedRequest, res) => {
   const parsed = CreateJobBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "Dati non validi" });
   }
 
-  const [job] = await db.insert(jobsTable).values(parsed.data).returning();
+  const [job] = await db
+    .insert(jobsTable)
+    .values({
+      ...parsed.data,
+      userId: req.authUserId!,
+      source: "manual",
+      status: "active",
+    })
+    .returning();
 
   void pingIndexNow([`https://lavoro8.com/jobs/${job.id}`]);
 
@@ -123,9 +136,17 @@ router.get("/jobs/:id", async (req, res) => {
   res.json({ ...job, createdAt: job.createdAt.toISOString() });
 });
 
-router.delete("/jobs/:id", async (req, res) => {
+router.delete("/jobs/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   const parsed = DeleteJobParams.safeParse({ id: Number(req.params.id) });
   if (!parsed.success) return res.status(400).json({ error: "ID non valido" });
+
+  const [existing] = await db.select().from(jobsTable).where(eq(jobsTable.id, parsed.data.id));
+  if (!existing) return res.status(404).json({ error: "Annuncio non trovato" });
+
+  const isOwner = Boolean(existing.userId) && existing.userId === req.authUserId;
+  if (!isOwner && req.userRole !== "admin") {
+    return res.status(403).json({ error: "Non autorizzato a eliminare questo annuncio" });
+  }
 
   await db.delete(jobsTable).where(eq(jobsTable.id, parsed.data.id));
   res.status(204).send();
