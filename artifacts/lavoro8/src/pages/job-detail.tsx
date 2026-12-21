@@ -1,4 +1,6 @@
 import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
+import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
+import { ReportJobModal } from "@/components/report-job-modal";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -33,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { useUser } from "@clerk/react";
+import { useUser, useAuth } from "@clerk/react";
 import { CvUpload } from "@/components/cv-upload";
 import { useLang } from "@/lib/lang-context";
 import { useSeo } from "@/lib/use-seo";
@@ -140,6 +142,7 @@ export default function JobDetailPage() {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const { user, isLoaded } = useUser();
+  const { isSignedIn, getToken } = useAuth();
   const [cvUrl, setCvUrl] = useState<string | null>(null);
   const [cvError, setCvError] = useState<string | null>(null);
   const { tr, lang } = useLang();
@@ -254,7 +257,7 @@ export default function JobDetailPage() {
     }
   }, [user, isLoaded, form]);
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!cvUrl) {
       setCvError(tr("cvRequiredError") || "Carica il tuo CV prima di inviare");
       return;
@@ -262,6 +265,32 @@ export default function JobDetailPage() {
     setCvError(null);
     setIsSubmitting(true);
     try {
+      const token = isSignedIn ? await getToken() : null;
+      const res = await fetch(`/api/jobs/${jobId}/apply`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: values.name,
+          email: values.email,
+          phone: values.phone ?? "",
+          message: values.message ?? "",
+          cvUrl: cvUrl ?? null,
+          cv_key: cvUrl && cvUrl.startsWith("cvs/") ? cvUrl : undefined,
+        }),
+      });
+      if (res.status === 409) {
+        setCvError("You have already applied to this job.");
+        toast({ title: "Already applied", description: "You have already applied to this job.", variant: "destructive" });
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast({ title: tr("error"), description: data?.error || tr("applicationError"), variant: "destructive" });
+        return;
+      }
       addApplication({
         jobId,
         name: values.name,
@@ -377,6 +406,31 @@ export default function JobDetailPage() {
             <div className="space-y-1.5">
               <label className="text-sm font-medium leading-none">{tr("cvLabel")} *</label>
               <CvUpload onUploaded={(path) => { setCvUrl(path); setCvError(null); }} onClear={() => setCvUrl(null)} />
+              {cvUrl && cvUrl.startsWith("cvs/") && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      if (!isSignedIn) {
+                        setCvError("Please sign in to preview your private CV.");
+                        return;
+                      }
+                      const token = await getToken();
+                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      const data = await r.json().catch(() => ({}));
+                      if (r.ok && data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                      else setCvError(data?.error || "Could not preview CV");
+                    } catch {
+                      setCvError("Network error while previewing CV");
+                    }
+                  }}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Preview CV
+                </button>
+              )}
               {cvError && <p className="text-sm text-destructive">{cvError}</p>}
             </div>
             <Button type="submit" className="w-full h-11 text-base" disabled={isSubmitting}>
@@ -448,6 +502,9 @@ export default function JobDetailPage() {
                 <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
                   <Building2 className="w-4 h-4 text-primary shrink-0" />
                   <span className="font-semibold text-sm">{job.company}</span>
+                  <VerifiedEmployerBadge
+                    verificationStatus={(job as { company_verification_status?: string | null }).company_verification_status}
+                  />
                 </div>
               )}
               <div className="flex items-center gap-2 bg-muted/60 rounded-lg px-3 py-2">
@@ -476,8 +533,9 @@ export default function JobDetailPage() {
             </div>
 
             {/* Apply section — desktop */}
-            <div className="hidden md:block">
+            <div className="hidden md:flex items-center gap-3 flex-wrap">
               {applyDialog}
+              <ReportJobModal jobId={job.id} jobTitle={job.title} />
             </div>
 
             {/* Social Share Widget */}

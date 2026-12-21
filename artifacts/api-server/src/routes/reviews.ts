@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db, reviewsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
+import { requireAdmin } from "../middlewares/auth";
 
 const router = Router();
 
@@ -25,7 +26,7 @@ router.post("/reviews", async (req, res) => {
   res.status(201).json({ ...review, createdAt: review.createdAt.toISOString() });
 });
 
-router.get("/admin/reviews", async (_req, res) => {
+router.get("/admin/reviews", requireAdmin, async (_req, res) => {
   const reviews = await db
     .select()
     .from(reviewsTable)
@@ -33,7 +34,7 @@ router.get("/admin/reviews", async (_req, res) => {
   res.json(reviews.map(r => ({ ...r, createdAt: r.createdAt.toISOString() })));
 });
 
-router.post("/admin/reviews/:id/approve", async (req, res) => {
+router.post("/admin/reviews/:id/approve", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   const [review] = await db
     .update(reviewsTable)
@@ -44,7 +45,7 @@ router.post("/admin/reviews/:id/approve", async (req, res) => {
   res.json({ ...review, createdAt: review.createdAt.toISOString() });
 });
 
-router.delete("/admin/reviews/:id", async (req, res) => {
+router.delete("/admin/reviews/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   await db.delete(reviewsTable).where(eq(reviewsTable.id, id));
   res.status(204).send();

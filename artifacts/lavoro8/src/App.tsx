@@ -12,6 +12,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import Home from "@/pages/home";
 import { CookieBanner } from "@/components/cookie-banner";
+import { AdSenseLoader } from "@/components/adsense-loader";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 
 const JobsPage = lazy(() => import("@/pages/jobs"));
@@ -23,6 +24,7 @@ const ForCompaniesPage = lazy(() => import("@/pages/for-companies"));
 const PricingPage = lazy(() => import("@/pages/pricing"));
 const PremiumSuccessPage = lazy(() => import("@/pages/premium-success"));
 const AdminPage = lazy(() => import("@/pages/admin"));
+const EmployerDashboardPage = lazy(() => import("@/pages/employer"));
 const MyApplicationsPage = lazy(() => import("@/pages/my-applications"));
 const ApplicationChatPage = lazy(() => import("@/pages/application-chat"));
 const ProfilePage = lazy(() => import("@/pages/profile"));
@@ -202,6 +204,7 @@ function Router() {
         <Route path="/pricing" component={PricingPage} />
         <Route path="/premium/success" component={PremiumSuccessPage} />
         <Route path="/admin" component={AdminPage} />
+        <Route path="/employer" component={EmployerDashboardPage} />
         <Route path="/my-applications/:id" component={ApplicationChatPage} />
         <Route path="/my-applications" component={MyApplicationsPage} />
         <Route path="/profilo" component={ProfilePage} />
@@ -262,6 +265,7 @@ function ClerkProviderWithRoutes() {
         <ClerkQueryClientCacheInvalidator />
         <OnlinePinger />
         <TooltipProvider>
+          <AdSenseLoader />
           <AppSidebar />
           <Router />
           <Toaster />

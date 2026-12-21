@@ -12,6 +12,15 @@ import applicationsRouter from "./applications";
 import onlineRouter from "./online";
 import seedBatch8Router from "./seed-batch8";
 import jobBotRouter from "./job-bot";
+import recruiterRouter from "./recruiter";
+import meRouter from "./me";
+import cvRouter from "./cv";
+import candidateRouter from "./candidate";
+import employerRouter from "./employer";
+import alertsRouter from "./alerts";
+import adminRouter from "./admin";
+import reportsRouter from "./reports";
+import sitemapRouter from "./sitemap";
 
 const router: IRouter = Router();
 
@@ -28,5 +37,14 @@ router.use(stripeCheckoutRouter);
 router.use(onlineRouter);
 router.use(seedBatch8Router);
 router.use(jobBotRouter);
+router.use(recruiterRouter);
+router.use(meRouter);
+router.use(cvRouter);
+router.use(candidateRouter);
+router.use(employerRouter);
+router.use(alertsRouter);
+router.use(adminRouter);
+router.use(reportsRouter);
+router.use(sitemapRouter);
 
 export default router;

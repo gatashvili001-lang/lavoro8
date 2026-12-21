@@ -1,17 +1,17 @@
 import { Router } from "express";
-import { db, applicationsTable, applicationMessagesTable, jobsTable } from "@workspace/db";
+import { db, applicationsTable, applicationMessagesTable, applicationEventsTable, jobsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { getAuth } from "@clerk/express";
+import {
+  requireAuth,
+  requireAdmin,
+  type AuthenticatedRequest,
+} from "../middlewares/auth";
+import { sendEmail, renderEmailLayout } from "../lib/email";
 
 const router = Router();
 
-router.get("/my-applications", async (req, res) => {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
-    res.status(401).json({ error: "Non autorizzato" });
-    return;
-  }
+router.get("/my-applications", requireAuth, async (req: AuthenticatedRequest, res) => {
+  const userId = req.authUserId!;
 
   const applications = await db
     .select({
@@ -38,12 +38,11 @@ router.get("/my-applications", async (req, res) => {
   res.json(applications.map(a => ({ ...a, createdAt: a.createdAt.toISOString() })));
 });
 
-router.get("/applications/:id/messages", async (req, res) => {
+router.get("/applications/:id/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
 
-  const auth = getAuth(req);
-  const userId = auth?.userId;
+  const userId = req.authUserId!;
 
   const [application] = await db
     .select()
@@ -52,7 +51,7 @@ router.get("/applications/:id/messages", async (req, res) => {
 
   if (!application) { res.status(404).json({ error: "Non trovato" }); return; }
 
-  if (application.userId && application.userId !== userId) {
+  if (req.userRole !== "admin" && application.userId !== userId) {
     res.status(403).json({ error: "Non autorizzato" }); return;
   }
 
@@ -72,12 +71,11 @@ router.get("/applications/:id/messages", async (req, res) => {
   res.json({ application: { ...application, createdAt: application.createdAt.toISOString() }, messages: messages.map(m => ({ ...m, createdAt: m.createdAt.toISOString() })) });
 });
 
-router.post("/applications/:id/messages", async (req, res) => {
+router.post("/applications/:id/messages", requireAuth, async (req: AuthenticatedRequest, res) => {
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
 
-  const auth = getAuth(req);
-  const userId = auth?.userId;
+  const userId = req.authUserId!;
 
   const [application] = await db
     .select()
@@ -86,13 +84,14 @@ router.post("/applications/:id/messages", async (req, res) => {
 
   if (!application) { res.status(404).json({ error: "Non trovato" }); return; }
 
-  const { text, attachmentUrl, senderType } = req.body;
+  const { text, attachmentUrl } = req.body;
   if (!text || typeof text !== "string") {
     res.status(400).json({ error: "Testo obbligatorio" }); return;
   }
 
-  const isAdmin = senderType === "admin";
-  if (!isAdmin && application.userId && application.userId !== userId) {
+  // Only verified server-side admins can post as 'admin'
+  const isAdmin = req.userRole === "admin";
+  if (!isAdmin && application.userId !== userId) {
     res.status(403).json({ error: "Non autorizzato" }); return;
   }
 
@@ -113,14 +112,26 @@ router.post("/applications/:id/messages", async (req, res) => {
   res.status(201).json({ ...msg, createdAt: msg.createdAt.toISOString() });
 });
 
-router.patch("/applications/:id/status", async (req, res) => {
+router.patch("/applications/:id/status", requireAuth, async (req: AuthenticatedRequest, res) => {
   const id = Number(req.params.id);
   if (!id) { res.status(400).json({ error: "ID non valido" }); return; }
 
   const { status } = req.body;
-  const allowed = ["pending", "viewed", "replied", "accepted", "rejected"];
+  const allowed = ["sent", "pending", "viewed", "interview", "replied", "accepted", "rejected"];
   if (!allowed.includes(status)) {
     res.status(400).json({ error: "Status non valido" }); return;
+  }
+
+  const [existing] = await db.select().from(applicationsTable).where(eq(applicationsTable.id, id));
+  if (!existing) { res.status(404).json({ error: "Non trovato" }); return; }
+
+  let isAuthorized = req.userRole === "admin";
+  if (!isAuthorized && req.userRole === "employer") {
+    const [job] = await db.select().from(jobsTable).where(eq(jobsTable.id, existing.jobId));
+    isAuthorized = Boolean(job?.userId) && job!.userId === req.authUserId;
+  }
+  if (!isAuthorized) {
+    res.status(403).json({ error: "Non autorizzato" }); return;
   }
 
   const [updated] = await db
@@ -129,12 +140,33 @@ router.patch("/applications/:id/status", async (req, res) => {
     .where(eq(applicationsTable.id, id))
     .returning();
 
-  if (!updated) { res.status(404).json({ error: "Non trovato" }); return; }
+  await db.insert(applicationEventsTable).values({
+    applicationId: id,
+    fromStatus: existing.status,
+    toStatus: status,
+    actorUserId: req.authUserId!,
+  });
+
+  // Non-blocking candidate notification email on status change (no CV attachments)
+  if (existing.email) {
+    const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
+    void sendEmail({
+      to: existing.email,
+      subject: `Application status updated: ${status}`,
+      html: renderEmailLayout({
+        locale: "en",
+        heading: "Your application status changed",
+        bodyText: `Hi ${existing.name || "Candidate"}, your application status has been updated to "${status}". View your full application timeline in your account.`,
+        ctaLabel: "View My Applications",
+        ctaUrl: `${appUrl}/my-applications`,
+      }),
+    }).catch(() => {});
+  }
 
   res.json({ ...updated, createdAt: updated.createdAt.toISOString() });
 });
 
-router.get("/applications", async (_req, res) => {
+router.get("/applications", requireAdmin, async (_req, res) => {
   const applications = await db
     .select({
       id: applicationsTable.id,

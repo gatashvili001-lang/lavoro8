@@ -13,27 +13,47 @@ export function JobAlertWidget() {
   const { toast } = useToast();
   const { lang } = useLang();
 
-  function handleSubscribe(e: React.FormEvent) {
+  async function handleSubscribe(e: React.FormEvent) {
     e.preventDefault();
     if (!contact.trim()) {
       toast({
         title: "Inserisci la tua Email o Numero WhatsApp",
-        description: "Inserisci un indirizzo email o un numero di telefono valido per ricevere gli avvisi.",
+        description: "Inserisci un indirizzo email valido per ricevere gli avvisi.",
         variant: "destructive",
       });
       return;
     }
 
     setSubmitting(true);
-
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      const apiBase = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+      const res = await fetch(`${apiBase}/api/job-alerts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: contact.trim(),
+          category: role.trim() || undefined,
+          locale: lang,
+        }),
+      });
+      const ct = res.headers.get("content-type") ?? "";
+      if (!res.ok || !ct.includes("application/json")) {
+        throw new Error("Job alerts service is currently unavailable. Please try again later.");
+      }
       setSubscribed(true);
       toast({
-        title: lang === "ka" ? "შეტყობინებები გააქტიურებულია! 🔔" : "Iscrizione completata con successo! 🔔",
-        description: lang === "ka" ? "თქვენ მიიღებთ ახალ ვაკანსიებს ელ-ფოსტაზე ან WhatsApp-ზე." : "Riceverai le nuove offerte di lavoro direttamente su Email o WhatsApp.",
+        title: lang === "ka" ? "შეტყობინებები გააქტიურებულია!" : "Iscrizione completata!",
+        description: lang === "ka" ? "თქვენ მიიღებთ ახალ ვაკანსიებს ელ-ფოსტაზე." : "Riceverai le nuove offerte di lavoro via Email.",
       });
-    }, 600);
+    } catch (err) {
+      toast({
+        title: lang === "ka" ? "შეცდომა" : "Error",
+        description: err instanceof Error ? err.message : "Could not subscribe right now.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (subscribed) {

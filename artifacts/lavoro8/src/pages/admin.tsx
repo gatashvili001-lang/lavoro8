@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useUser } from "@clerk/react";
+import { useUser, useAuth } from "@clerk/react";
 import { Link } from "wouter";
 import { ShieldAlert, LogIn } from "lucide-react";
 import { NavBar } from "@/components/layout/navbar";
@@ -540,7 +540,287 @@ function AdminDashboard() {
             </div>
           </TabsContent>
         </Tabs>
+
+        <AdminPlatformSections />
       </main>
+    </div>
+  );
+}
+
+function AdminPlatformSections() {
+  const { getToken } = useAuth();
+  const [activeTab, setActiveTab] = useState<"overview" | "moderation" | "reports" | "companies" | "users" | "audit">("overview");
+  const [statusFilter, setStatusFilter] = useState<"flagged" | "all" | "active" | "paused" | "expired" | "removed">("flagged");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const [analytics, setAnalytics] = useState<{
+    jobsByStatus?: { status: string; count: number }[];
+    usersByRole?: { role: string; count: number }[];
+    companiesByStatus?: { status: string; count: number }[];
+    openReports?: number;
+    activeAlerts?: number;
+  } | null>(null);
+  const [modJobs, setModJobs] = useState<Array<{ id: number; title: string; company?: string | null; status: string; riskScore?: number | null; flagReason?: string | null }>>([]);
+  const [reports, setReports] = useState<Array<{ id: number; jobId: number; reason: string; details?: string | null; status: string; createdAt?: string }>>([]);
+  const [companies, setCompanies] = useState<Array<{ id: number; name: string; country?: string | null; verificationStatus: string; verificationDocKey?: string | null }>>([]);
+  const [users, setUsers] = useState<Array<{ userId: string; fullName?: string | null; role: string }>>([]);
+  const [auditLogs, setAuditLogs] = useState<Array<{ id: number; actorUserId: string; action: string; entityType: string; entityId: string; createdAt?: string }>>([]);
+
+  async function adminFetch(path: string, init?: RequestInit) {
+    const token = await getToken();
+    const res = await fetch(path, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init?.headers ?? {}),
+      },
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data as { error?: string } | null)?.error || `HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  async function loadTab(tab = activeTab, jobStatus = statusFilter) {
+    setError(null);
+    setLoading(true);
+    try {
+      if (tab === "overview") {
+        setAnalytics(await adminFetch("/api/admin/analytics"));
+      } else if (tab === "moderation") {
+        const data = await adminFetch(`/api/admin/jobs?status=${encodeURIComponent(jobStatus)}&limit=50`);
+        setModJobs(Array.isArray(data?.items) ? data.items : []);
+      } else if (tab === "reports") {
+        const data = await adminFetch("/api/admin/reports");
+        setReports(Array.isArray(data) ? data : []);
+      } else if (tab === "companies") {
+        const data = await adminFetch("/api/admin/companies");
+        setCompanies(Array.isArray(data) ? data : []);
+      } else if (tab === "users") {
+        const data = await adminFetch("/api/admin/users");
+        setUsers(Array.isArray(data) ? data : []);
+      } else if (tab === "audit") {
+        const data = await adminFetch("/api/admin/audit-logs?limit=50");
+        setAuditLogs(Array.isArray(data?.items) ? data.items : []);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Backend API unreachable");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  React.useEffect(() => {
+    void loadTab(activeTab, statusFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, statusFilter]);
+
+  return (
+    <div className="mt-10 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold font-display">Platform Administration</h2>
+        <Button size="sm" variant="outline" onClick={() => void loadTab(activeTab, statusFilter)}>
+          Refresh
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {([
+          ["overview", "Overview"],
+          ["moderation", "Jobs & Moderation"],
+          ["reports", "Reports"],
+          ["companies", "Employers & Verification"],
+          ["users", "Users"],
+          ["audit", "Audit Logs"],
+        ] as const).map(([key, label]) => (
+          <Button
+            key={key}
+            size="sm"
+            variant={activeTab === key ? "default" : "outline"}
+            onClick={() => setActiveTab(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          API unavailable or unauthorized: {error}
+        </div>
+      )}
+
+      <div className="bg-background rounded-xl border shadow-sm p-5">
+        {loading ? (
+          <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+        ) : activeTab === "overview" ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+            <div className="rounded-lg border p-3"><p className="text-muted-foreground text-xs">Open Reports</p><p className="text-xl font-bold">{analytics?.openReports ?? 0}</p></div>
+            <div className="rounded-lg border p-3"><p className="text-muted-foreground text-xs">Active Alerts</p><p className="text-xl font-bold">{analytics?.activeAlerts ?? 0}</p></div>
+            <div className="rounded-lg border p-3"><p className="text-muted-foreground text-xs">Job Statuses</p><p className="text-xs mt-1">{analytics?.jobsByStatus?.map((x) => `${x.status}: ${x.count}`).join(", ") || "No data"}</p></div>
+            <div className="rounded-lg border p-3"><p className="text-muted-foreground text-xs">Users by Role</p><p className="text-xs mt-1">{analytics?.usersByRole?.map((x) => `${x.role}: ${x.count}`).join(", ") || "No data"}</p></div>
+          </div>
+        ) : activeTab === "moderation" ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(["flagged", "all", "active", "paused", "expired", "removed"] as const).map((s) => (
+                <Button key={s} size="sm" variant={statusFilter === s ? "default" : "outline"} onClick={() => setStatusFilter(s)}>
+                  {s}
+                </Button>
+              ))}
+            </div>
+            {modJobs.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">No jobs for status "{statusFilter}".</p>
+            ) : (
+              <div className="space-y-2">
+                {modJobs.map((j) => (
+                  <div key={j.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div>
+                      <p className="font-semibold">{j.title} <Badge variant="outline" className="ml-1">{j.status}</Badge></p>
+                      {j.flagReason && <p className="text-xs text-amber-700 mt-0.5">Risk {j.riskScore ?? 0}: {j.flagReason}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(["active", "paused", "expired", "removed"] as const).map((next) => (
+                        <Button
+                          key={next}
+                          size="sm"
+                          variant="outline"
+                          onClick={async () => {
+                            try {
+                              await adminFetch(`/api/admin/jobs/${j.id}`, {
+                                method: "PATCH",
+                                body: JSON.stringify({ status: next }),
+                              });
+                              void loadTab("moderation", statusFilter);
+                            } catch (e) {
+                              setError(e instanceof Error ? e.message : "Update failed");
+                            }
+                          }}
+                        >
+                          {next === "active" ? "approve" : next}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : activeTab === "reports" ? (
+          reports.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">No job reports.</p>
+          ) : (
+            <div className="space-y-2">
+              {reports.map((r) => (
+                <div key={r.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-semibold">Job #{r.jobId} — {r.reason} <Badge variant="outline" className="ml-1">{r.status}</Badge></p>
+                    {r.details && <p className="text-xs text-muted-foreground mt-0.5">{r.details}</p>}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Button size="sm" variant="outline" onClick={async () => {
+                      await adminFetch(`/api/admin/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: "dismissed" }) });
+                      void loadTab("reports");
+                    }}>Dismiss</Button>
+                    <Button size="sm" variant="outline" onClick={async () => {
+                      await adminFetch(`/api/admin/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: "reviewed" }) });
+                      void loadTab("reports");
+                    }}>Reviewed</Button>
+                    <Button size="sm" variant="destructive" onClick={async () => {
+                      await adminFetch(`/api/admin/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status: "removed", removeJob: true }) });
+                      void loadTab("reports");
+                    }}>Remove Job</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : activeTab === "companies" ? (
+          companies.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">No companies registered yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {companies.map((c) => (
+                <div key={c.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-semibold">{c.name} <Badge variant="outline" className="ml-1">{c.verificationStatus}</Badge></p>
+                    <p className="text-xs text-muted-foreground">{c.country || "—"}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {c.verificationDocKey && (
+                      <Button size="sm" variant="outline" onClick={async () => {
+                        try {
+                          const data = await adminFetch(`/api/admin/companies/${c.id}/verification-doc-url`);
+                          if (data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                        } catch (e) {
+                          setError(e instanceof Error ? e.message : "Could not load doc URL");
+                        }
+                      }}>View Doc</Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={async () => {
+                      await adminFetch(`/api/admin/companies/${c.id}/verification`, { method: "PATCH", body: JSON.stringify({ status: "verified" }) });
+                      void loadTab("companies");
+                    }}>Approve</Button>
+                    <Button size="sm" variant="destructive" onClick={async () => {
+                      const note = window.prompt("Rejection note (optional):") ?? "";
+                      await adminFetch(`/api/admin/companies/${c.id}/verification`, { method: "PATCH", body: JSON.stringify({ status: "rejected", rejection_note: note }) });
+                      void loadTab("companies");
+                    }}>Reject</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : activeTab === "users" ? (
+          users.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-6 text-center">No user profiles yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {users.map((u) => (
+                <div key={u.userId} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-semibold">{u.fullName || u.userId}</p>
+                    <p className="text-xs text-muted-foreground font-mono">{u.userId}</p>
+                  </div>
+                  <select
+                    value={u.role}
+                    onChange={async (e) => {
+                      try {
+                        await adminFetch(`/api/admin/users/${encodeURIComponent(u.userId)}/role`, {
+                          method: "PATCH",
+                          body: JSON.stringify({ role: e.target.value }),
+                        });
+                        void loadTab("users");
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Role update failed");
+                      }
+                    }}
+                    className="h-9 rounded-lg border bg-background px-2 text-xs"
+                  >
+                    <option value="candidate">candidate</option>
+                    <option value="employer">employer</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          )
+        ) : auditLogs.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">No audit logs recorded yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {auditLogs.map((log) => (
+              <div key={log.id} className="rounded-lg border p-2.5 text-xs flex flex-wrap justify-between gap-2">
+                <span><strong>{log.action}</strong> — {log.entityType} #{log.entityId} ({log.actorUserId})</span>
+                <span className="text-muted-foreground">{log.createdAt ? new Date(log.createdAt).toLocaleString() : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

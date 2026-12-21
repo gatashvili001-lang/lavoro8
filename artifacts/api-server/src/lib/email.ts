@@ -1,38 +1,191 @@
-interface SendEmailOptions {
+import { logger } from "./logger";
+
+export interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }
 
-export async function sendEmail(opts: SendEmailOptions): Promise<void> {
-  try {
-    const resendApiKey = process.env.RESEND_API_KEY;
-    if (resendApiKey) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: process.env.EMAIL_FROM || "Lavoro8 <noreply@lavoro8.com>",
-          to: opts.to,
-          subject: opts.subject,
-          html: opts.html,
-          reply_to: opts.replyTo,
-        }),
-      });
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error("[email] Resend API error:", res.status, errorText);
-      }
-    } else {
-      console.log("[email simulated] To:", opts.to, "Subject:", opts.subject);
-    }
-  } catch (err) {
-    console.error("[email] Failed to send email:", err);
+export interface SendEmailResult {
+  ok: boolean;
+  reason?: "email_not_configured" | "provider_error" | "network_error";
+  id?: string;
+}
+
+const RTL_LANGS = new Set(["ar"]);
+
+export function getEmailDir(locale?: string | null): "rtl" | "ltr" {
+  return locale && RTL_LANGS.has(locale.toLowerCase()) ? "rtl" : "ltr";
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Real Resend email sender. Never logs fake "sent" success when unconfigured.
+ */
+export async function sendEmail(opts: SendEmailOptions): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+
+  if (!apiKey || !from) {
+    logger.warn({ to: opts.to, subject: opts.subject }, "Email skipped: RESEND_API_KEY or EMAIL_FROM not configured");
+    return { ok: false, reason: "email_not_configured" };
   }
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: opts.to,
+        subject: opts.subject,
+        html: opts.html,
+        text: opts.text,
+        reply_to: opts.replyTo,
+        headers: opts.headers,
+      }),
+    });
+
+    if (!res.ok) {
+      logger.error({ status: res.status, to: opts.to }, "Resend API error");
+      return { ok: false, reason: "provider_error" };
+    }
+
+    const data = (await res.json()) as { id?: string };
+    return { ok: true, id: data.id };
+  } catch (err) {
+    logger.error({ err, to: opts.to }, "Failed to send email via Resend");
+    return { ok: false, reason: "network_error" };
+  }
+}
+
+type Copy = {
+  appSubmittedSubject: (job: string) => string;
+  appSubmittedHeading: string;
+  appSubmittedBody: (name: string, job: string) => string;
+  newApplicantSubject: (job: string) => string;
+  newApplicantHeading: string;
+  newApplicantBody: (candidate: string, job: string) => string;
+  statusSubject: (job: string, status: string) => string;
+  statusHeading: string;
+  statusBody: (job: string, status: string) => string;
+  ctaDashboard: string;
+  unsubscribeNote: string;
+};
+
+const COPY: Record<string, Copy> = {
+  en: {
+    appSubmittedSubject: (job) => `Application sent: ${job}`,
+    appSubmittedHeading: "Your application has been sent",
+    appSubmittedBody: (name, job) => `Hi ${name}, your application for "${job}" has been submitted on lavoro8.com.`,
+    newApplicantSubject: (job) => `New applicant for ${job}`,
+    newApplicantHeading: "New application received",
+    newApplicantBody: (candidate, job) => `${candidate} applied to "${job}". Open your employer dashboard to review the application and download the CV securely.`,
+    statusSubject: (job, status) => `Application update (${status}): ${job}`,
+    statusHeading: "Your application status changed",
+    statusBody: (job, status) => `Your application for "${job}" is now marked as "${status}".`,
+    ctaDashboard: "Open dashboard",
+    unsubscribeNote: "Unsubscribe from job alerts",
+  },
+  it: {
+    appSubmittedSubject: (job) => `Candidatura inviata: ${job}`,
+    appSubmittedHeading: "La tua candidatura è stata inviata",
+    appSubmittedBody: (name, job) => `Ciao ${name}, la tua candidatura per "${job}" è stata inviata su lavoro8.com.`,
+    newApplicantSubject: (job) => `Nuova candidatura per ${job}`,
+    newApplicantHeading: "Nuova candidatura ricevuta",
+    newApplicantBody: (candidate, job) => `${candidate} si è candidato per "${job}". Accedi alla dashboard aziendale per visualizzare la candidatura e scaricare il CV in sicurezza.`,
+    statusSubject: (job, status) => `Aggiornamento candidatura (${status}): ${job}`,
+    statusHeading: "Lo stato della tua candidatura è cambiato",
+    statusBody: (job, status) => `La tua candidatura per "${job}" è ora in stato "${status}".`,
+    ctaDashboard: "Apri dashboard",
+    unsubscribeNote: "Disiscriviti dagli avvisi lavoro",
+  },
+  ka: {
+    appSubmittedSubject: (job) => `განაცხადი გაიგზავნა: ${job}`,
+    appSubmittedHeading: "თქვენი განაცხადი გაიგზავნა",
+    appSubmittedBody: (name, job) => `გამარჯობა ${name}, თქვენი განაცხადი პოზიციაზე "${job}" წარმატებით გაიგზავნა lavoro8.com-ზე.`,
+    newApplicantSubject: (job) => `ახალი განაცხადი: ${job}`,
+    newApplicantHeading: "მიღებულია ახალი განაცხადი",
+    newApplicantBody: (candidate, job) => `${candidate}-მა გამოაგზავნა განაცხადი პოზიციაზე "${job}". გახსენით დამსაქმებლის პანელი CV-ს უსაფრთხოდ სანახავად.`,
+    statusSubject: (job, status) => `განაცხადის სტატუსი (${status}): ${job}`,
+    statusHeading: "თქვენი განაცხადის სტატუსი განახლდა",
+    statusBody: (job, status) => `თქვენი განაცხადი პოზიციაზე "${job}" გადავიდა სტატუსზე "${status}".`,
+    ctaDashboard: "პანელის გახსნა",
+    unsubscribeNote: "გამოწერის გაუქმება",
+  },
+  ar: {
+    appSubmittedSubject: (job) => `تم إرسال الطلب: ${job}`,
+    appSubmittedHeading: "تم إرسال طلب التوظيف الخاص بك",
+    appSubmittedBody: (name, job) => `مرحباً ${name}، تم إرسال طلبك لوظيفة "${job}" عبر lavoro8.com.`,
+    newApplicantSubject: (job) => `متقدم جديد لوظيفة ${job}`,
+    newApplicantHeading: "تم استلام طلب توظيف جديد",
+    newApplicantBody: (candidate, job) => `تقدم ${candidate} لوظيفة "${job}". افتح لوحة صاحب العمل لمراجعة الطلب وتنزيل السيرة الذاتية بأمان.`,
+    statusSubject: (job, status) => `تحديث حالة الطلب (${status}): ${job}`,
+    statusHeading: "تم تحديث حالة طلبك",
+    statusBody: (job, status) => `أصبحت حالة طلبك لوظيفة "${job}" الآن "${status}".`,
+    ctaDashboard: "افتح لوحة التحكم",
+    unsubscribeNote: "إلغاء الاشتراك في تنبيهات الوظائف",
+  },
+};
+
+export function getEmailCopy(locale?: string | null): Copy {
+  const key = (locale || "en").toLowerCase().slice(0, 2);
+  return COPY[key] ?? COPY.en;
+}
+
+export function renderEmailLayout(opts: {
+  locale?: string | null;
+  heading: string;
+  bodyText: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  unsubscribeUrl?: string;
+}): string {
+  const dir = getEmailDir(opts.locale);
+  const lang = (opts.locale || "en").toLowerCase().slice(0, 2);
+  const copy = getEmailCopy(opts.locale);
+  const safeHeading = escapeHtml(opts.heading);
+  const safeBody = escapeHtml(opts.bodyText);
+
+  return `<!DOCTYPE html>
+<html lang="${escapeHtml(lang)}" dir="${dir}">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px;background:#f4f6f9;font-family:Inter,Arial,sans-serif;direction:${dir};">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <tr>
+      <td style="background:#1d4ed8;padding:22px 28px;color:#ffffff;font-size:20px;font-weight:800;">
+        lavoro8<span style="color:#fbbf24;">.com</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px;color:#1f2937;">
+        <h2 style="margin:0 0 12px;font-size:18px;">${safeHeading}</h2>
+        <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4b5563;">${safeBody}</p>
+        ${opts.ctaUrl && opts.ctaLabel ? `<a href="${escapeHtml(opts.ctaUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-size:14px;font-weight:600;">${escapeHtml(opts.ctaLabel)}</a>` : ""}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 28px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
+        lavoro8.com${opts.unsubscribeUrl ? ` · <a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#1d4ed8;">${escapeHtml(copy.unsubscribeNote)}</a>` : ""}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 export function applicationEmailHtml(opts: {
@@ -40,99 +193,19 @@ export function applicationEmailHtml(opts: {
   candidateEmail: string;
   candidatePhone: string;
   candidateMessage?: string;
-  cvUrl?: string;
   jobTitle: string;
   jobCompany: string;
   jobCity: string;
   applicationId: number;
+  locale?: string;
 }): string {
-  return `
-<!DOCTYPE html>
-<html lang="it">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f4f6f9;font-family:Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9;padding:32px 16px;">
-    <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-        <tr>
-          <td style="background:#1a56db;padding:28px 32px;">
-            <p style="margin:0;color:#ffffff;font-size:22px;font-weight:700;">lavoro8<span style="color:#60a5fa;">.com</span></p>
-            <p style="margin:4px 0 0;color:#bfdbfe;font-size:13px;">Piattaforma di ricerca del lavoro</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:32px;">
-            <p style="margin:0 0 8px;color:#374151;font-size:16px;font-weight:600;">Nuova candidatura ricevuta 🎉</p>
-            <p style="margin:0 0 24px;color:#6b7280;font-size:14px;">
-              Un candidato si è candidato per la posizione <strong>${opts.jobTitle}</strong> presso <strong>${opts.jobCompany}</strong> (${opts.jobCity}) tramite lavoro8.com.
-            </p>
-
-            <table width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border-radius:8px;padding:20px;margin-bottom:24px;">
-              <tr>
-                <td style="padding:6px 0;">
-                  <p style="margin:0;color:#9ca3af;font-size:11px;text-transform:uppercase;font-weight:600;">Nome candidato</p>
-                  <p style="margin:2px 0 0;color:#111827;font-size:15px;font-weight:600;">${opts.candidateName}</p>
-                </td>
-              </tr>
-              <tr>
-                <td style="padding:6px 0;">
-                  <p style="margin:0;color:#9ca3af;font-size:11px;text-transform:uppercase;font-weight:600;">Email</p>
-                  <p style="margin:2px 0 0;"><a href="mailto:${opts.candidateEmail}" style="color:#1a56db;font-size:15px;">${opts.candidateEmail}</a></p>
-                </td>
-              </tr>
-              <tr>
-                <td style="padding:6px 0;">
-                  <p style="margin:0;color:#9ca3af;font-size:11px;text-transform:uppercase;font-weight:600;">Telefono</p>
-                  <p style="margin:2px 0 0;"><a href="tel:${opts.candidatePhone}" style="color:#1a56db;font-size:15px;">${opts.candidatePhone}</a></p>
-                </td>
-              </tr>
-              ${opts.candidateMessage ? `
-              <tr>
-                <td style="padding:6px 0;">
-                  <p style="margin:0;color:#9ca3af;font-size:11px;text-transform:uppercase;font-weight:600;">Presentazione</p>
-                  <p style="margin:2px 0 0;color:#374151;font-size:14px;">${opts.candidateMessage.replace(/\n/g, "<br>")}</p>
-                </td>
-              </tr>` : ""}
-            </table>
-
-            ${opts.cvUrl ? `
-            <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
-              <tr>
-                <td>
-                  <a href="${opts.cvUrl}" style="display:inline-block;background:#1a56db;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:14px;font-weight:600;">
-                    📄 Scarica CV
-                  </a>
-                </td>
-              </tr>
-            </table>` : ""}
-
-            <p style="margin:0 0 8px;color:#374151;font-size:14px;">
-              Per rispondere al candidato, scriva direttamente a <a href="mailto:${opts.candidateEmail}" style="color:#1a56db;">${opts.candidateEmail}</a> 
-              oppure acceda alla sua <strong>dashboard</strong> su lavoro8.com per gestire le candidature ricevute.
-            </p>
-
-            <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;">
-              <tr>
-                <td>
-                  <a href="${process.env.APP_URL || 'https://lavoro8.com'}/recruiter" style="display:inline-block;background:#f0fdf4;border:1px solid #86efac;color:#15803d;text-decoration:none;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;">
-                    🏢 Accedi alla tua dashboard aziendale →
-                  </a>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-        <tr>
-          <td style="background:#f9fafb;padding:20px 32px;border-top:1px solid #e5e7eb;">
-            <p style="margin:0;color:#9ca3af;font-size:12px;">
-              Questa email è stata inviata automaticamente da <a href="https://lavoro8.com" style="color:#1a56db;">lavoro8.com</a> 
-              perché la vostra azienda ha un'offerta di lavoro sulla nostra piattaforma.
-            </p>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+  const appUrl = (process.env.APP_URL || "https://lavoro8.com").replace(/\/$/, "");
+  const copy = getEmailCopy(opts.locale);
+  return renderEmailLayout({
+    locale: opts.locale,
+    heading: copy.newApplicantHeading,
+    bodyText: `${copy.newApplicantBody(opts.candidateName, opts.jobTitle)} (${opts.jobCompany} — ${opts.jobCity})`,
+    ctaLabel: copy.ctaDashboard,
+    ctaUrl: `${appUrl}/employer`,
+  });
 }

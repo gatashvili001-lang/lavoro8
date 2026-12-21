@@ -155,7 +155,7 @@ export function useLiveJobs(): Job[] {
       if (isMounted) {
         const localDynamic = getDynamicJobs();
         const baseJobs = allFetched.length > 0 ? allFetched : INITIAL_REAL_JOBS;
-        const combined = [...localDynamic, ...baseJobs, ...INITIAL_REAL_JOBS];
+        const combined = [...localDynamic, ...baseJobs];
         const uniqueMap = new Map<number | string, Job>();
         combined.forEach(j => uniqueMap.set(j.id, j));
         const finalJobs = Array.from(uniqueMap.values());

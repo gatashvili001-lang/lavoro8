@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "wouter";
+import { isAdAllowedRoute } from "@/lib/ad-routes";
 
 interface AdUnitProps {
   /** AdSense Publisher ID, e.g. "ca-pub-4337524588583476" */
@@ -27,6 +29,8 @@ export function AdUnit({
   className = "",
 }: AdUnitProps) {
   const pushedRef = useRef(false);
+  const [location] = useLocation();
+  const routeAllowed = isAdAllowedRoute(location);
 
   const isValidClient =
     Boolean(adClient) &&
@@ -35,7 +39,7 @@ export function AdUnit({
   const isValidSlot = Boolean(adSlot) && !String(adSlot).includes("XXXX");
 
   useEffect(() => {
-    if (!isValidClient || !isValidSlot || pushedRef.current) return;
+    if (!routeAllowed || !isValidClient || !isValidSlot || pushedRef.current) return;
     try {
       const w = window as unknown as { adsbygoogle?: unknown[] };
       w.adsbygoogle = w.adsbygoogle || [];
@@ -44,9 +48,9 @@ export function AdUnit({
     } catch {
       // Ignore AdSense initialization errors (e.g. ad blockers)
     }
-  }, [isValidClient, isValidSlot]);
+  }, [routeAllowed, isValidClient, isValidSlot]);
 
-  if (!isValidClient || !isValidSlot) {
+  if (!routeAllowed || !isValidClient || !isValidSlot) {
     return null;
   }
 

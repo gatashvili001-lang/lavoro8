@@ -1,6 +1,13 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /employer
+Disallow: /profilo
+Disallow: /profile
+Disallow: /my-applications
+Disallow: /crea-cv
+Disallow: /cv-builder
+Disallow: /api/
 
 User-agent: Mediapartners-Google
 Allow: /
