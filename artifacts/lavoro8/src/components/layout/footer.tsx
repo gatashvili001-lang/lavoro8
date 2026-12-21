@@ -1,10 +1,16 @@
 import { Link } from "wouter";
 import { ShieldCheck, Lock, CheckCircle, Mail, Globe2 } from "lucide-react";
 import { AutoText } from "@/components/auto-text";
+import { AdsterraBanner728x90, AdsterraNativeBanner } from "@/components/adsterra-ad";
 
 export function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-12 pb-8 mt-auto">
+    <>
+      <div className="container mx-auto px-4 max-w-6xl">
+        <AdsterraBanner728x90 />
+        <AdsterraNativeBanner />
+      </div>
+      <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-12 pb-8 mt-auto">
       <div className="container mx-auto px-4 max-w-6xl">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-slate-800">
 
@@ -108,5 +114,6 @@ export function Footer() {
         </div>
       </div>
     </footer>
+    </>
   );
 }

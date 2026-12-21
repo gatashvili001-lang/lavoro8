@@ -1,6 +1,7 @@
 import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
 import { ReportJobModal } from "@/components/report-job-modal";
+import { AdsterraBanner300x250 } from "@/components/adsterra-ad";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -577,6 +578,9 @@ export default function JobDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Medium Rectangle Ad (Desktop & Mobile) */}
+        <AdsterraBanner300x250 />
 
         {/* Job Alert Subscription */}
         <div className="mt-8">
