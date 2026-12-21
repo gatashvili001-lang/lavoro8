@@ -80,7 +80,7 @@ export function JobCard({ job }: { job: Job }) {
   const city = job?.city || "Italia";
   const country = job?.country || "IT";
   const category = job?.category || "Altro";
-  const pre = job && "translations" in job ? job.translations?.[lang] : undefined;
+  const pre = job && typeof job === "object" && "translations" in job ? job.translations?.[lang] : undefined;
   const title = useAutoTranslate(rawTitle, pre?.title);
   const translatedCategory = useTranslatedCategory(category);
   const translatedContract = useTranslatedContract(pre?.contractType ?? job?.contractType);

@@ -159,10 +159,15 @@ export default function JobDetailPage() {
       retry: false,
     }
   });
-  const job = localJob ?? apiJob;
+  const safeApiJob =
+    apiJob && typeof apiJob === "object" && "title" in apiJob ? apiJob : undefined;
+  const job = localJob ?? safeApiJob;
   const isLoading = !localJob && !!jobId && apiLoading;
   const error = !localJob && !apiLoading ? apiError : null;
-  const preTr = job && "translations" in job ? job.translations?.[lang] : undefined;
+  const preTr =
+    job && typeof job === "object" && "translations" in job
+      ? job.translations?.[lang]
+      : undefined;
   const displayTitle = useAutoTranslate(job?.title, preTr?.title);
   const displayCategory = useTranslatedCategory(job?.category);
   const displayContract = useTranslatedContract(preTr?.contractType ?? job?.contractType);
@@ -557,7 +562,7 @@ export default function JobDetailPage() {
               salaryMin={job.salaryMin}
               salaryMax={job.salaryMax}
               contractType={job.contractType}
-              translations={"translations" in job ? job.translations : undefined}
+              translations={job && typeof job === "object" && "translations" in job ? job.translations : undefined}
             />
           </div>
 
