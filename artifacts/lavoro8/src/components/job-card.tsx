@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { formatJobSalary } from "@/lib/format";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Building2, Briefcase, ArrowRight, Clock, Sparkles } from "lucide-react";
+import { MapPin, Building2, Briefcase, ArrowRight, Clock, Sparkles, Globe } from "lucide-react";
 import { Job as ApiJob } from "@workspace/api-client-react";
 import { Job as LocalJob } from "@/lib/initial-jobs";
 type Job = LocalJob | ApiJob;
@@ -41,7 +41,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 function CircleFlag({ country, size = 18 }: { country?: string | null; size?: number }) {
   const [err, setErr] = useState(false);
   const code = country ? COUNTRY_FLAG_CODES[country] : null;
-  if (!code || err) return <span className="text-sm">🌍</span>;
+  if (!code || err) return <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />;
   return (
     <img
       src={`${FLAG_CDN}/${code}.svg`}
