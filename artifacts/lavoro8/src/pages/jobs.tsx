@@ -18,6 +18,7 @@ import { useSeo } from "@/lib/use-seo";
 import { safeFilter } from "@/lib/initial-jobs";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { AutoText } from "@/components/auto-text";
+import { AdsterraBanner728x90, AdsterraNativeBanner } from "@/components/adsterra-ad";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const FLAG_CDN = "https://hatscripts.github.io/circle-flags/flags";
@@ -449,6 +450,7 @@ export default function JobsPage() {
             ))}
         </nav>
       </div>
+      <AdsterraNativeBanner />
     </div>
   );
 
@@ -457,8 +459,12 @@ export default function JobsPage() {
       <NavBar />
 
       <div className="bg-blue-600 text-white text-xs text-center py-2 px-4">
-        <span className="font-semibold">🌍 {tr("aggregatorTagline")} </span>
+        <span className="font-semibold">{tr("aggregatorTagline")} </span>
         {tr("aggregatorSubtagline")}
+      </div>
+
+      <div className="container mx-auto px-4">
+        <AdsterraBanner728x90 />
       </div>
 
       <main className="flex-1 container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">

@@ -14,6 +14,7 @@ import { Search, MapPin, Briefcase, Star, CheckCircle, UserCheck, Building2, Zap
 import { useState } from "react";
 import { useLocation, Link } from "wouter";
 import { JobAlertWidget } from "@/components/job-alert-widget";
+import { AdsterraBanner728x90, AdsterraNativeBanner } from "@/components/adsterra-ad";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
@@ -267,6 +268,11 @@ export default function Home() {
         </section>
 
 
+        {/* Desktop Leaderboard Ad above live jobs */}
+        <div className="container mx-auto max-w-5xl px-4">
+          <AdsterraBanner728x90 />
+        </div>
+
         {/* Come Funziona → Live Jobs Preview */}
         <section className="py-20 px-4 bg-background" id="come-funziona">
           <div className="container mx-auto max-w-5xl">
@@ -306,6 +312,7 @@ export default function Home() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {(jobs || []).slice(0, 6).map(job => <JobCard key={job.id} job={job} />)}
                 </div>
+                <AdsterraNativeBanner />
               </SectionErrorBoundary>
             </ClientOnly>
 
