@@ -35,7 +35,7 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
 
   return (
     <div
-      className={`w-full overflow-hidden my-6 flex justify-center ${className}`}
+      className={`w-full min-h-[120px] overflow-hidden my-6 flex justify-center ${className}`}
       aria-label="Sponsored content"
     >
       <div id={`container-${NATIVE_KEY}`} className="w-full max-w-5xl" />
@@ -78,7 +78,11 @@ function AdsterraIframeBanner({
 </html>`;
 
   return (
-    <div className={`w-full my-5 justify-center overflow-hidden ${className}`} aria-label="Advertisement">
+    <div
+      className={`w-full my-5 justify-center overflow-hidden ${className}`}
+      style={{ minHeight: height }}
+      aria-label="Advertisement"
+    >
       <iframe
         title={`Ad ${width}x${height}`}
         srcDoc={srcDoc}
