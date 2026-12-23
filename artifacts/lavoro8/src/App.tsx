@@ -62,7 +62,7 @@ const clerkPubKey = (typeof window !== "undefined"
   ? publishableKeyFromHost(window.location.hostname, rawClerkKey)
   : rawClerkKey) || rawClerkKey;
 
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL || undefined;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function stripBase(path: string): string {
