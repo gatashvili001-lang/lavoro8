@@ -2,8 +2,7 @@ import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
 import { ReportJobModal } from "@/components/report-job-modal";
 import { AdsterraBanner300x250 } from "@/components/adsterra-ad";
-import { apiUrl } from "@/lib/native";
-import { isNativeApp } from "@/lib/native";
+import { apiUrl, isNativeApp, openExternalUrl } from "@/lib/native";
 import { Share } from "@capacitor/share";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
@@ -429,7 +428,7 @@ export default function JobDetailPage() {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
                       const data = await r.json().catch(() => ({}));
-                      if (r.ok && data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                      if (r.ok && data?.url) openExternalUrl(data.url);
                       else setCvError(data?.error || "Could not preview CV");
                     } catch {
                       setCvError("Network error while previewing CV");

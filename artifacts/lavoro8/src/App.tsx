@@ -14,6 +14,7 @@ import Home from "@/pages/home";
 import { CookieBanner } from "@/components/cookie-banner";
 import { AdSenseLoader } from "@/components/adsense-loader";
 import { NativeShell } from "@/components/native-shell";
+import { isNativeApp } from "@/lib/native";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 
 const JobsPage = lazy(() => import("@/pages/jobs"));
@@ -117,6 +118,12 @@ const clerkAppearance = {
     otpCodeFieldInput: "border-border",
     formFieldRow: "gap-4",
     main: "gap-5",
+    ...(isNativeApp()
+      ? {
+          socialButtons: { display: "none" },
+          dividerRow: { display: "none" },
+        }
+      : {}),
   },
 };
 

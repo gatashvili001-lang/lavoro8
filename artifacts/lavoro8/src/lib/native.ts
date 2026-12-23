@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 
 /**
  * Single reusable native-mode detection & API base URL helper for Capacitor Android/iOS.
@@ -26,4 +27,16 @@ export function apiUrl(path: string): string {
     return `${NATIVE_API_BASE}${normalized}`;
   }
   return normalized;
+}
+
+/**
+ * Opens a URL in Chrome Custom Tabs inside native Capacitor apps,
+ * or via standard window.open with noopener,noreferrer on web browsers.
+ */
+export function openExternalUrl(url: string): void {
+  if (isNativeApp()) {
+    void Browser.open({ url });
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
 }
