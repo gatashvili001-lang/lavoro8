@@ -19,6 +19,7 @@ import { useSeo } from "@/lib/use-seo";
 import { loadApplications } from "@/lib/local-applications";
 import { JobImage } from "@/components/job-image";
 import { GdprAccountControls } from "@/components/gdpr-account-controls";
+import { apiUrl } from "@/lib/native";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -433,7 +434,7 @@ function SettingsPanel() {
               disabled={!reportText.trim()}
               onClick={async () => {
                 try {
-                  const res = await fetch("/api/contact", {
+                  const res = await fetch(apiUrl("/api/contact"), {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({

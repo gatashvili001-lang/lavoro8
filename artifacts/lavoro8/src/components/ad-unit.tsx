@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { isAdAllowedRoute } from "@/lib/ad-routes";
+import { isNativeApp } from "@/lib/native";
 
 interface AdUnitProps {
   /** AdSense Publisher ID, e.g. "ca-pub-4337524588583476" */
@@ -30,7 +31,7 @@ export function AdUnit({
 }: AdUnitProps) {
   const pushedRef = useRef(false);
   const [location] = useLocation();
-  const routeAllowed = isAdAllowedRoute(location);
+  const routeAllowed = !isNativeApp() && isAdAllowedRoute(location);
 
   const isValidClient =
     Boolean(adClient) &&

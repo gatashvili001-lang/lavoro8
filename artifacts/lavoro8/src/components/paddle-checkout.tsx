@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { isNativeApp } from "@/lib/native";
 
 const CLIENT_TOKEN = import.meta.env.VITE_PADDLE_CLIENT_TOKEN ?? "";
 const ENV = (import.meta.env.VITE_PADDLE_ENV ?? "production") as "sandbox" | "production";
@@ -7,8 +8,8 @@ const ENV = (import.meta.env.VITE_PADDLE_ENV ?? "production") as "sandbox" | "pr
 let _paddle: Paddle | null = null;
 const listeners: Array<(p: Paddle) => void> = [];
 
-// Singleton — initialize once across the app
-if (CLIENT_TOKEN) {
+// Singleton — initialize once across the app (never inside native Capacitor app for Play Billing compliance)
+if (!isNativeApp() && CLIENT_TOKEN) {
   initializePaddle({
     token: CLIENT_TOKEN,
     environment: ENV,
@@ -52,6 +53,7 @@ interface OpenCheckoutOptions {
 }
 
 export function openPaddleCheckout(paddle: Paddle, opts: OpenCheckoutOptions) {
+  if (isNativeApp()) return;
   paddle.Checkout.open({
     items: [{ priceId: opts.priceId, quantity: 1 }],
     settings: {

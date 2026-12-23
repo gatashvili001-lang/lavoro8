@@ -26,6 +26,7 @@ import {
 } from "@workspace/api-client-react";
 import { useOnlineCount } from "@/lib/online";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
+import { apiUrl, openExternalUrl } from "@/lib/native";
 
 const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS ?? "info@lavoro8.com")
   .split(",")
@@ -569,7 +570,7 @@ function AdminPlatformSections() {
 
   async function adminFetch(path: string, init?: RequestInit) {
     const token = await getToken();
-    const res = await fetch(path, {
+    const res = await fetch(apiUrl(path), {
       ...init,
       headers: {
         "Content-Type": "application/json",
@@ -754,7 +755,7 @@ function AdminPlatformSections() {
                       <Button size="sm" variant="outline" onClick={async () => {
                         try {
                           const data = await adminFetch(`/api/admin/companies/${c.id}/verification-doc-url`);
-                          if (data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                          if (data?.url) openExternalUrl(data.url);
                         } catch (e) {
                           setError(e instanceof Error ? e.message : "Could not load doc URL");
                         }

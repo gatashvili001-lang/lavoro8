@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { isAdAllowedRoute } from "@/lib/ad-routes";
+import { isNativeApp } from "@/lib/native";
 
 const NATIVE_KEY = "e0a17fae7a5e572939715cdd0dbf6ac6";
 const NATIVE_SCRIPT_ID = `adsterra-native-${NATIVE_KEY}`;
@@ -11,7 +12,7 @@ const NATIVE_SCRIPT_ID = `adsterra-native-${NATIVE_KEY}`;
  */
 export function AdsterraNativeBanner({ className = "" }: { className?: string }) {
   const [location] = useLocation();
-  const allowed = isAdAllowedRoute(location);
+  const allowed = !isNativeApp() && isAdAllowedRoute(location);
   const loadedRef = useRef(false);
 
   useEffect(() => {
@@ -55,7 +56,7 @@ function AdsterraIframeBanner({
   className?: string;
 }) {
   const [location] = useLocation();
-  if (!isAdAllowedRoute(location)) return null;
+  if (isNativeApp() || !isAdAllowedRoute(location)) return null;
 
   const srcDoc = `<!DOCTYPE html>
 <html>

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { useSeo } from "@/lib/use-seo";
+import { apiUrl, openExternalUrl } from "@/lib/native";
 import {
   Building2,
   Briefcase,
@@ -95,7 +96,7 @@ export default function EmployerDashboardPage() {
   const authFetch = useCallback(
     async (path: string, init: RequestInit = {}) => {
       const token = await getToken();
-      const res = await fetch(`${API_BASE}${path}`, {
+      const res = await fetch(apiUrl(path), {
         ...init,
         headers: {
           "Content-Type": "application/json",
@@ -228,7 +229,7 @@ export default function EmployerDashboardPage() {
     setError(null);
     try {
       const data = await authFetch(`/api/cv/signed-url?key=${encodeURIComponent(key)}`);
-      if (data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+      if (data?.url) openExternalUrl(data.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to access CV file.");
     }

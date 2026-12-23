@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { Upload, FileText, X, AlertCircle } from "lucide-react";
 import { useLang } from "@/lib/lang-context";
+import { apiUrl } from "@/lib/native";
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -57,7 +58,7 @@ export function CvUpload({ onUploaded, onClear }: CvUploadProps) {
         return;
       }
 
-      const res = await fetch("/api/cv/upload", {
+      const res = await fetch(apiUrl("/api/cv/upload"), {
         method: "POST",
         headers: {
           "Content-Type": "application/pdf",

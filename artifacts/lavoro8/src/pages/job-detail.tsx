@@ -2,6 +2,8 @@ import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
 import { ReportJobModal } from "@/components/report-job-modal";
 import { AdsterraBanner300x250 } from "@/components/adsterra-ad";
+import { apiUrl, isNativeApp, openExternalUrl } from "@/lib/native";
+import { Share } from "@capacitor/share";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -272,7 +274,7 @@ export default function JobDetailPage() {
     setIsSubmitting(true);
     try {
       const token = isSignedIn ? await getToken() : null;
-      const res = await fetch(`/api/jobs/${jobId}/apply`, {
+      const res = await fetch(apiUrl(`/api/jobs/${jobId}/apply`), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -422,11 +424,11 @@ export default function JobDetailPage() {
                         return;
                       }
                       const token = await getToken();
-                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`, {
+                      const r = await fetch(apiUrl(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`), {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
                       const data = await r.json().catch(() => ({}));
-                      if (r.ok && data?.url) window.open(data.url, "_blank", "noopener,noreferrer");
+                      if (r.ok && data?.url) openExternalUrl(data.url);
                       else setCvError(data?.error || "Could not preview CV");
                     } catch {
                       setCvError("Network error while previewing CV");
@@ -542,6 +544,24 @@ export default function JobDetailPage() {
             <div className="hidden md:flex items-center gap-3 flex-wrap">
               {applyDialog}
               <ReportJobModal jobId={job.id} jobTitle={job.title} />
+              {isNativeApp() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => {
+                    void Share.share({
+                      title: job.title,
+                      text: `${job.title} — ${job.city}`,
+                      url: `https://lavoro8.com/jobs/${job.id}`,
+                    }).catch(() => {});
+                  }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share
+                </Button>
+              )}
             </div>
 
             {/* Social Share Widget */}

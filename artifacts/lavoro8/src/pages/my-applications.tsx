@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Briefcase, Clock, CheckCircle2, XCircle, MessageCircle, Eye, ChevronRight, MapPin, Building2, ShieldCheck } from "lucide-react";
 import { loadApplications, StoredApplication } from "@/lib/local-applications";
 import { JobImage } from "@/components/job-image";
+import { apiUrl } from "@/lib/native";
 
 type AppStatus = "pending" | "viewed" | "reviewing" | "replied" | "accepted" | "rejected";
 
@@ -55,7 +56,7 @@ export default function MyApplicationsPage() {
       }
       try {
         const token = await getToken();
-        const res = await fetch("/api/my-applications", {
+        const res = await fetch(apiUrl("/api/my-applications"), {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) {

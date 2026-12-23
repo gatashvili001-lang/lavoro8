@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useAuth } from "@clerk/react";
 import { Download, Trash2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiUrl, isNativeApp } from "@/lib/native";
+import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
 
 /**
  * Real GDPR Account Controls wired to GET /api/me/export and DELETE /api/me.
@@ -19,7 +22,7 @@ export function GdprAccountControls() {
     setExporting(true);
     try {
       const token = await getToken();
-      const res = await fetch("/api/me/export", {
+      const res = await fetch(apiUrl("/api/me/export"), {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) {
@@ -28,11 +31,26 @@ export function GdprAccountControls() {
         return;
       }
       const data = await res.json();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const jsonText = JSON.stringify(data, null, 2);
+      const fileName = `lavoro8-gdpr-export-${new Date().toISOString().slice(0, 10)}.json`;
+      if (isNativeApp()) {
+        const written = await Filesystem.writeFile({
+          path: fileName,
+          data: jsonText,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        await Share.share({
+          title: "Lavoro8 GDPR Export",
+          url: written.uri,
+        });
+        return;
+      }
+      const blob = new Blob([jsonText], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `lavoro8-gdpr-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -53,7 +71,7 @@ export function GdprAccountControls() {
     setDeleting(true);
     try {
       const token = await getToken();
-      const res = await fetch("/api/me", {
+      const res = await fetch(apiUrl("/api/me"), {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

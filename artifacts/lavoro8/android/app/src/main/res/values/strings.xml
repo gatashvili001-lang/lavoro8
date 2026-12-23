@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lavoro8</string>
+    <string name="title_activity_main">Lavoro8</string>
+    <string name="package_name">com.lavoro8.app</string>
+    <string name="custom_url_scheme">com.lavoro8.app</string>
+</resources>
