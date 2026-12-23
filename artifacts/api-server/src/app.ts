@@ -55,7 +55,9 @@ app.use(
   }),
 );
 
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
+if (process.env.ENABLE_CLERK_PROXY === "true") {
+  app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
+}
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://lavoro8.com",
   "https://www.lavoro8.com",

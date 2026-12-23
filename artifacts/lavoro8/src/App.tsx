@@ -57,7 +57,10 @@ const queryClient = new QueryClient({
   },
 });
 
-const rawClerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "pk_test_ZGV2ZWxvcG1lbnQtY2xlcmsuY29tJA";
+const rawClerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "";
+if (!rawClerkKey && typeof window !== "undefined") {
+  console.error("[Clerk] VITE_CLERK_PUBLISHABLE_KEY is not set.");
+}
 const clerkPubKey = (typeof window !== "undefined"
   ? publishableKeyFromHost(window.location.hostname, rawClerkKey)
   : rawClerkKey) || rawClerkKey;
