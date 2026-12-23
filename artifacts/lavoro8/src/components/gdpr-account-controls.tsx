@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@clerk/react";
 import { Download, Trash2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiUrl } from "@/lib/native";
 
 /**
  * Real GDPR Account Controls wired to GET /api/me/export and DELETE /api/me.
@@ -19,7 +20,7 @@ export function GdprAccountControls() {
     setExporting(true);
     try {
       const token = await getToken();
-      const res = await fetch("/api/me/export", {
+      const res = await fetch(apiUrl("/api/me/export"), {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) {
@@ -53,7 +54,7 @@ export function GdprAccountControls() {
     setDeleting(true);
     try {
       const token = await getToken();
-      const res = await fetch("/api/me", {
+      const res = await fetch(apiUrl("/api/me"), {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

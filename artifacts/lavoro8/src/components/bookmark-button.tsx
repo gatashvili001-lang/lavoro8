@@ -4,6 +4,7 @@ import { Bookmark, BookmarkCheck } from "lucide-react";
 import { isJobSaved, toggleSaveJob } from "@/lib/saved-jobs";
 import { useToast } from "@/hooks/use-toast";
 import { useLang } from "@/lib/lang-context";
+import { apiUrl } from "@/lib/native";
 
 interface BookmarkButtonProps {
   job: {
@@ -58,7 +59,7 @@ export function BookmarkButton({ job, variant = "icon", className = "" }: Bookma
     if (isSignedIn && !job.isExternal && Number.isFinite(numericId) && numericId > 0) {
       try {
         const token = await getToken();
-        await fetch(`/api/saved-jobs/${numericId}`, {
+        await fetch(apiUrl(`/api/saved-jobs/${numericId}`), {
           method: isNowSaved ? "POST" : "DELETE",
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });

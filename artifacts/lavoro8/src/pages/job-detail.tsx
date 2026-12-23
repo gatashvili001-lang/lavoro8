@@ -2,6 +2,7 @@ import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
 import { ReportJobModal } from "@/components/report-job-modal";
 import { AdsterraBanner300x250 } from "@/components/adsterra-ad";
+import { apiUrl } from "@/lib/native";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -272,7 +273,7 @@ export default function JobDetailPage() {
     setIsSubmitting(true);
     try {
       const token = isSignedIn ? await getToken() : null;
-      const res = await fetch(`/api/jobs/${jobId}/apply`, {
+      const res = await fetch(apiUrl(`/api/jobs/${jobId}/apply`), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -422,7 +423,7 @@ export default function JobDetailPage() {
                         return;
                       }
                       const token = await getToken();
-                      const r = await fetch(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`, {
+                      const r = await fetch(apiUrl(`/api/cv/signed-url?key=${encodeURIComponent(cvUrl)}`), {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
                       const data = await r.json().catch(() => ({}));

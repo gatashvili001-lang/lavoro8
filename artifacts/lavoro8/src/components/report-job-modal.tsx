@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Flag, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { apiUrl } from "@/lib/native";
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 
@@ -37,7 +38,7 @@ export function ReportJobModal({
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(String(jobId))}/report`, {
+      const res = await fetch(apiUrl(`/api/jobs/${encodeURIComponent(String(jobId))}/report`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

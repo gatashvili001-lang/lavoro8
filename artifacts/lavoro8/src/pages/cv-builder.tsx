@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { apiUrl } from "@/lib/native";
 import { NavBar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -116,7 +117,7 @@ export default function CvBuilderPage() {
         firstName, lastName, email, phone, city, birthDate, drivingLicense, languages, summary, skills, experiences, educations
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      const res = await fetch("/api/me/profile", {
+      const res = await fetch(apiUrl("/api/me/profile"), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

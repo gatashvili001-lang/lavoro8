@@ -26,6 +26,7 @@ import {
 } from "@workspace/api-client-react";
 import { useOnlineCount } from "@/lib/online";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
+import { apiUrl } from "@/lib/native";
 
 const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS ?? "info@lavoro8.com")
   .split(",")
@@ -569,7 +570,7 @@ function AdminPlatformSections() {
 
   async function adminFetch(path: string, init?: RequestInit) {
     const token = await getToken();
-    const res = await fetch(path, {
+    const res = await fetch(apiUrl(path), {
       ...init,
       headers: {
         "Content-Type": "application/json",
