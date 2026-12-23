@@ -70,7 +70,7 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
-const corsAllowlist = new Set(allowedOrigins.length > 0 ? allowedOrigins : DEFAULT_ALLOWED_ORIGINS);
+const corsAllowlist = new Set([...DEFAULT_ALLOWED_ORIGINS, ...allowedOrigins]);
 
 app.use(
   cors({
