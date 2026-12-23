@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { apiUrl } from "@/lib/native";
+import { apiUrl, isNativeApp } from "@/lib/native";
 import { NavBar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -193,6 +193,13 @@ export default function CvBuilderPage() {
 
   const handlePrint = () => {
     saveDraft();
+    if (isNativeApp()) {
+      toast({
+        title: "Open in browser to export PDF",
+        description: "Your draft is saved. Visit lavoro8.com/crea-cv in your browser to print or save as PDF.",
+      });
+      return;
+    }
     window.print();
   };
 

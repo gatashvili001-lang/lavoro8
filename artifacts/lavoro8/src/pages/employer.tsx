@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { useSeo } from "@/lib/use-seo";
+import { apiUrl } from "@/lib/native";
 import {
   Building2,
   Briefcase,
@@ -95,7 +96,7 @@ export default function EmployerDashboardPage() {
   const authFetch = useCallback(
     async (path: string, init: RequestInit = {}) => {
       const token = await getToken();
-      const res = await fetch(`${API_BASE}${path}`, {
+      const res = await fetch(apiUrl(path), {
         ...init,
         headers: {
           "Content-Type": "application/json",
