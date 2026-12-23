@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+
 /**
  * Single reusable native-mode detection & API base URL helper for Capacitor Android/iOS.
  * Returns true ONLY inside the native Capacitor shell; regular desktop and
@@ -5,11 +7,8 @@
  */
 export function isNativeApp(): boolean {
   if (typeof window === "undefined") return false;
-  const w = window as unknown as {
-    Capacitor?: { isNativePlatform?: () => boolean };
-  };
   try {
-    return Boolean(w.Capacitor?.isNativePlatform?.());
+    return Capacitor.isNativePlatform();
   } catch {
     return false;
   }
