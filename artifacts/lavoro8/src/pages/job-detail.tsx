@@ -3,6 +3,8 @@ import { VerifiedEmployerBadge } from "@/components/verified-employer-badge";
 import { ReportJobModal } from "@/components/report-job-modal";
 import { AdsterraBanner300x250 } from "@/components/adsterra-ad";
 import { apiUrl } from "@/lib/native";
+import { isNativeApp } from "@/lib/native";
+import { Share } from "@capacitor/share";
 import { useLiveJobs } from "@/lib/dynamic-jobs";
 import { addApplication } from "@/lib/local-applications";
 import { useParams, Link, useLocation } from "wouter";
@@ -543,6 +545,24 @@ export default function JobDetailPage() {
             <div className="hidden md:flex items-center gap-3 flex-wrap">
               {applyDialog}
               <ReportJobModal jobId={job.id} jobTitle={job.title} />
+              {isNativeApp() && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => {
+                    void Share.share({
+                      title: job.title,
+                      text: `${job.title} — ${job.city}`,
+                      url: `https://lavoro8.com/jobs/${job.id}`,
+                    }).catch(() => {});
+                  }}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share
+                </Button>
+              )}
             </div>
 
             {/* Social Share Widget */}
