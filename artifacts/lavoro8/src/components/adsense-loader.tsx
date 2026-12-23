@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { isAdAllowedRoute } from "@/lib/ad-routes";
+import { isNativeApp } from "@/lib/native";
 
 const ADSENSE_SCRIPT_ID = "lavoro8-adsense-script";
 const ADSENSE_CLIENT =
@@ -29,6 +30,7 @@ export function AdSenseLoader() {
 
   useEffect(() => {
     const syncAdSenseState = () => {
+      if (isNativeApp()) return;
       const w = window as AdsenseWindow;
       const allowed = isAdAllowedRoute(location) && hasAdConsent();
 

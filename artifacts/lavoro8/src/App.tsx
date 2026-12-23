@@ -33,6 +33,7 @@ const CookiePolicyPage = lazy(() => import("@/pages/cookie-policy"));
 const TerminiPage = lazy(() => import("@/pages/termini"));
 const RefundsPage = lazy(() => import("@/pages/refunds"));
 const AboutPage = lazy(() => import("@/pages/about"));
+const DeleteAccountPage = lazy(() => import("@/pages/delete-account"));
 const ContactPage = lazy(() => import("@/pages/contact"));
 const ThankYouPage = lazy(() => import("@/pages/thank-you"));
 const BlogPage = lazy(() => import("@/pages/blog"));
@@ -216,6 +217,7 @@ function Router() {
         <Route path="/cookie-policy" component={CookiePolicyPage} />
         <Route path="/refunds" component={RefundsPage} />
         <Route path="/about" component={AboutPage} />
+        <Route path="/delete-account" component={DeleteAccountPage} />
         <Route path="/trust-safety" component={TrustSafetyPage} />
         <Route path="/crea-cv" component={CvBuilderPage} />
         <Route path="/cv-builder" component={CvBuilderPage} />

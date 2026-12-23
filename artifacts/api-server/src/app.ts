@@ -59,6 +59,8 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://lavoro8.com",
   "https://www.lavoro8.com",
+  "https://localhost",
+  "capacitor://localhost",
   "http://localhost:5001",
   "http://localhost:5173",
   "http://127.0.0.1:5001",
